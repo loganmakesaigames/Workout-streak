@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Workout streak</title>
+<meta name="claude:search" content="A sleek black workout tracker app with a day streak. Tick off each exercise; finishing all of them lights a flame and adds a day to the streak, and plus and minus buttons raise each exercise's reps over time. Tabs for today's checklist, progress (12-week history and rep trends) and settings (weekly goal, editing exercises, backup). Like a habit tracker or streak app for home workouts.">
+<meta name="theme-color" content="#000000">
+<!--pwa-->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Streak">
+<!--/pwa-->
+<style>
+:root{color-scheme:dark;--bg:#000;--card:#0e0e10;--card2:#1c1c1e;--line:rgba(255,255,255,.08);--ink:#f5f5f7;--mute:#8e8e93;--hot:#ff4d2e;--hot2:#ff8a3d;--grad:linear-gradient(135deg,#ff3b30,#ff8a3d);--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;--round:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,"Segoe UI",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{background:#000}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+input,textarea{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:2px solid var(--hot2);outline-offset:2px}
+h1,h2{margin:0;letter-spacing:-.02em}
+.app{max-width:560px;margin:0 auto;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.sh{display:flex;align-items:baseline;gap:12px;margin:28px 2px 0}
+.sh h2{font-size:22px;font-weight:700}
+.wait .act{pointer-events:none;opacity:.4}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="wait">
+<div class="app">
+
+<style>
+.hd{padding:6px 2px 16px}
+.hd p{margin:0;color:var(--mute);font-size:15px;font-weight:600}
+.hd h1{font-size:34px;font-weight:800;line-height:1.1;margin-top:2px}
+#inst{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:10px 8px 10px 14px;border-radius:16px;background:var(--card2);font-size:15px}
+#inst span{flex:1}
+#inst button{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--mute)}
+</style>
+<header class="hd"><p id="date"></p><h1 id="title">Today</h1></header>
+<div id="inst" hidden><span id="instt"></span><button id="instx" type="button" aria-label="Dismiss"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+
+<style>
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:16px;padding:18px 18px 18px 12px;border-radius:28px;border:1px solid var(--line);background:radial-gradient(90% 80% at 14% 34%,rgba(255,77,46,.2),transparent 62%),var(--card)}
+.hero.cold{background:var(--card)}
+.flame{width:96px;overflow:visible;transform:scale(var(--s,1));transform-origin:50% 100%;transition:transform .5s}
+.flame g,.wc g{transform-origin:50% 100%;transform-box:fill-box;animation:fl 2.6s ease-in-out infinite}
+@keyframes fl{50%{transform:scale(1.035,.955)}}
+.off .o{fill:#2c2c2e}.off .i{fill:#3a3a3c}.off .c,.off .gl{opacity:0}.flame.off g{animation:none}
+#num{font:800 76px/.88 var(--round);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.lbl{font-size:17px;font-weight:600;margin-top:6px}
+#meta{font-size:14px;color:var(--mute)}
+#wk{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 0 6px}
+.d{display:grid;justify-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mute)}
+.d i{width:min(36px,100%);aspect-ratio:1;border-radius:50%;background:var(--card2);display:grid;place-items:center;color:#fff}
+.d.done i{background:var(--grad)}
+.d.now{color:var(--ink)}.d.now i{box-shadow:inset 0 0 0 2px var(--ink)}.d.now.done i{box-shadow:0 0 0 2px var(--ink)}
+.d.fut i{background:none;box-shadow:inset 0 0 0 1.5px #2c2c2e}
+#msg{grid-column:1/-1;margin:14px 0 0 6px;font-size:15px;color:#c7c7cc}
+.sh span{margin-left:auto;color:var(--mute);font-weight:600;font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:6px;background:var(--card2);margin:10px 2px 0;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:inherit;background:var(--grad);transition:width .35s}
+#note{margin:10px 2px 0;font-size:14px;color:var(--mute)}
+#note:empty{display:none}
+#list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.ex{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:7px 9px 7px 7px;border-radius:22px;background:var(--card);border:1px solid var(--line);transition:border-color .2s}
+.ex.on{border-color:rgba(255,77,46,.45)}
+.tick{display:flex;align-items:center;gap:12px;min-height:56px;padding:4px;border-radius:16px;text-align:left;user-select:none;-webkit-user-select:none}
+.box{width:34px;height:34px;flex:none;border-radius:50%;box-shadow:inset 0 0 0 2px #3a3a3c;display:grid;place-items:center;color:transparent;transition:transform .15s}
+.on .box{background:var(--grad);box-shadow:none;color:#fff}
+.tick:active .box{transform:scale(.86)}
+.nm{display:block;font-size:17px;font-weight:600;line-height:1.25;letter-spacing:-.01em}
+.sub{display:block;font-size:14px;line-height:1.3;color:var(--mute)}
+.sub:empty{display:none}
+.sub em{font-style:normal;font-weight:600;color:var(--hot2)}
+.rep{display:flex;align-items:center;gap:4px;user-select:none;-webkit-user-select:none}
+.pm{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--card2);transition:transform .1s}
+.pm.plus{background:var(--ink);color:#000}
+.pm:active{transform:scale(.9)}
+.n{min-width:42px;text-align:center;line-height:1}
+.n b{display:block;font:700 26px/1 var(--round);font-variant-numeric:tabular-nums}
+.n small{font-size:13px;color:var(--mute)}
+</style>
+<section id="v-today">
+ <div class="hero cold" id="hero">
+  <svg class="flame off" id="flame" viewBox="0 0 100 132" aria-hidden="true">
+   <defs>
+    <radialGradient id="gl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff4d2e" stop-opacity=".5"/><stop offset="1" stop-color="#ff4d2e" stop-opacity="0"/></radialGradient>
+    <linearGradient id="go" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff3b30"/><stop offset="1" stop-color="#ff9a3c"/></linearGradient>
+    <linearGradient id="gi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#ffe7b3"/></linearGradient>
+   </defs>
+   <ellipse class="gl" cx="50" cy="88" rx="58" ry="54" fill="url(#gl)"/>
+   <g>
+    <path class="o" fill="url(#go)" d="M52 2C56 24 74 34 82 54C90 74 86 104 70 118C62 125 56 128 50 128C30 128 14 112 14 90C14 74 22 62 30 52C30 64 34 72 42 76C38 56 40 30 52 2Z"/>
+    <path class="i" fill="url(#gi)" d="M52 46C56 62 70 72 70 92C70 108 62 118 50 118C38 118 30 108 30 96C30 84 38 78 42 70C44 80 46 84 50 86C48 72 48 60 52 46Z"/>
+    <ellipse class="c" cx="50" cy="104" rx="9" ry="11" fill="#fff6e5"/>
+   </g>
+  </svg>
+  <div><div id="num">0</div><div class="lbl">day streak</div><div id="meta"></div></div>
+  <div id="wk" aria-label="This week"></div>
+  <p id="msg" role="status"></p>
+ </div>
+ <div class="sh"><h2>Exercises</h2><span id="cnt"></span></div>
+ <div class="bar"><i></i></div>
+ <p id="note" role="status"></p>
+ <ul id="list"></ul>
+</section>
+
+<style>
+.view>.sh:first-child{margin-top:4px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:22px;background:var(--card);border:1px solid var(--line)}
+.stats div{padding:16px 10px 14px;text-align:center}
+.stats div+div{border-left:1px solid var(--line)}
+.stats b{display:block;font:800 34px/1.05 var(--round);font-variant-numeric:tabular-nums}
+.stats b.hot{color:var(--hot2)}
+.stats span{font-size:13px;color:var(--mute)}
+#grid{display:grid;grid-template-columns:20px repeat(12,minmax(0,1fr));grid-template-rows:auto repeat(7,auto);grid-auto-flow:column;gap:4px;margin:12px 2px 0}
+#grid span{font-size:13px;line-height:1.2;color:var(--mute);white-space:nowrap}
+#grid i{aspect-ratio:1;border-radius:6px;background:#161618}
+#grid i.p{background:#5c2414}
+#grid i.c{background:var(--grad)}
+#grid i.f{background:none;box-shadow:inset 0 0 0 1px #232326}
+#grid i.t{box-shadow:0 0 0 2px var(--ink)}
+#tot{margin:10px 2px 0;font-size:14px;color:var(--mute)}
+#tot:empty{display:none}
+#trend{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+#trend li{display:grid;grid-template-columns:minmax(0,1fr) 88px 44px;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+#trend svg{display:block;width:100%;height:30px;overflow:visible}
+#trend .tw{font-size:13px;line-height:1.2;color:var(--mute)}
+#trend b{text-align:right;font:700 17px var(--round);color:var(--mute)}
+#trend b.up{color:var(--hot2)}
+</style>
+<section class="view" id="v-prog" hidden>
+ <div class="stats"><div><b class="hot" id="s1">0</b><span>Current streak</span></div><div><b id="s2">0</b><span>Best streak</span></div><div><b id="s3">0</b><span>Workouts</span></div></div>
+ <div class="sh"><h2>Last 12 weeks</h2></div>
+ <div id="grid" role="img" aria-label="Workout history for the last 12 weeks"></div>
+ <p id="tot"></p>
+ <div class="sh"><h2>Reps over time</h2></div>
+ <ul id="trend"></ul>
+</section>
+
+<style>
+.card{margin-top:12px;padding:16px;border-radius:22px;background:var(--card);border:1px solid var(--line)}
+.gc{display:flex;align-items:center;gap:12px}
+.gc div{flex:1;text-align:center}
+#gv{display:block;font:800 44px/1 var(--round)}
+.gc span,.fine{font-size:14px;color:var(--mute)}
+.fine{margin:12px 2px 0}
+#ed{display:grid;gap:8px;margin-top:12px}
+.er{display:grid;grid-template-columns:minmax(0,1fr) 72px 44px;gap:8px;padding:10px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+.er input,textarea{width:100%;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #2c2c2e;background:#000}
+.er .eo{grid-column:1/3}
+.er .pm{color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;background:var(--card2);font-weight:600}
+.btn.pri{background:var(--ink);color:#000}
+.btn.grow{flex:1}
+textarea{display:block;margin-top:12px;min-height:110px;padding:10px 12px;resize:vertical;font-size:14px}
+</style>
+<section class="view" id="v-set" hidden>
+ <div class="sh"><h2>Weekly goal</h2></div>
+ <div class="card">
+  <div class="gc">
+   <button class="pm act" id="gm" type="button" aria-label="Lower weekly goal"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></button>
+   <div><b id="gv">3</b><span>workouts a week</span></div>
+   <button class="pm plus act" id="gp" type="button" aria-label="Raise weekly goal"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 12h12M12 6v12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></button>
+  </div>
+ </div>
+ <p class="fine">Rest days never break your streak. Hit your weekly goal by Sunday or it resets on Monday.</p>
+ <div class="sh"><h2>Exercises</h2></div>
+ <div id="ed"></div>
+ <div class="row"><button class="btn act" id="add" type="button">Add exercise</button></div>
+ <div class="row" id="eb" hidden><button class="btn grow" id="cx" type="button">Cancel</button><button class="btn pri grow act" id="sv" type="button">Save changes</button></div>
+ <div class="sh"><h2>Backup</h2></div>
+ <p class="fine" id="where"></p>
+ <div class="row"><button class="btn act" id="bk" type="button">Copy backup</button><button class="btn act" id="rs" type="button">Restore</button></div>
+ <textarea id="bt" readonly hidden aria-label="Backup text"></textarea>
+ <div id="rw" hidden><textarea id="rt" aria-label="Paste a backup" placeholder="Paste a backup here"></textarea><div class="row"><button class="btn pri" id="rgo" type="button">Restore this backup</button></div></div>
+</section>
+
+</div>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px max(12px,calc((100% - 560px)/2)) calc(4px + env(safe-area-inset-bottom,0px));background:rgba(12,12,13,.86);-webkit-backdrop-filter:saturate(160%) blur(18px);backdrop-filter:saturate(160%) blur(18px);border-top:1px solid var(--line)}
+.tb{display:grid;justify-items:center;gap:2px;min-height:50px;padding-top:4px;font-size:13px;font-weight:600;color:var(--mute)}
+.tb svg{width:26px;height:26px}
+.tb.on{color:var(--ink)}
+.tb.on svg{color:var(--hot2)}
+#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:15;max-width:calc(100% - 32px);padding:10px 16px;border-radius:999px;background:var(--ink);color:#000;font-size:15px;font-weight:600;text-align:center}
+</style>
+<nav class="tabs" aria-label="Sections">
+ <button class="tb on" type="button" data-v="today" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5C12.7 5.9 15.7 7.6 17.2 10.7C18.9 14.3 17.9 19.8 12.2 21.3C7.2 22.5 4.3 18.9 5 14.9C5.4 12.6 6.8 11.1 8.1 10C8.2 11.8 8.9 13 10.2 13.6C9.6 9.8 10.5 6 12 2.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Today</span></button>
+ <button class="tb" type="button" data-v="prog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20V9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Progress</span></button>
+ <button class="tb" type="button" data-v="set"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.6"/><circle cx="10" cy="17" r="2.6"/></g></svg><span>Settings</span></button>
+</nav>
+<div id="toast" role="status" hidden></div>
+
+<style>
+#win{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.86)}
+.wc{width:min(340px,100%);padding:30px 24px 24px;border-radius:32px;text-align:center;border:1px solid var(--line);background:radial-gradient(80% 60% at 50% 28%,rgba(255,77,46,.3),transparent 70%),var(--card);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+.wc svg{width:112px;overflow:visible}
+#wn{display:block;font:800 92px/.9 var(--round);letter-spacing:-.04em;margin-top:8px}
+.wc p{margin:2px 0 0;font-size:20px;font-weight:700}
+.wc small{display:block;margin:6px 0 20px;font-size:15px;color:var(--mute)}
+#wok{min-height:48px;padding:0 36px;border-radius:999px;background:var(--ink);color:#000;font-weight:700}
+.cf{position:fixed;top:-16px;width:7px;height:13px;border-radius:2px;pointer-events:none;animation:fall 1.9s cubic-bezier(.3,.5,.6,1) forwards}
+@keyframes fall{to{transform:translate(var(--x),110vh) rotate(var(--r))}}
+</style>
+<div id="win" hidden>
+ <div class="wc" role="dialog" aria-modal="true" aria-labelledby="wt">
+  <svg viewBox="0 0 100 132" aria-hidden="true">
+   <ellipse cx="50" cy="88" rx="58" ry="54" fill="url(#gl)"/>
+   <g>
+    <path fill="url(#go)" d="M52 2C56 24 74 34 82 54C90 74 86 104 70 118C62 125 56 128 50 128C30 128 14 112 14 90C14 74 22 62 30 52C30 64 34 72 42 76C38 56 40 30 52 2Z"/>
+    <path fill="url(#gi)" d="M52 46C56 62 70 72 70 92C70 108 62 118 50 118C38 118 30 108 30 96C30 84 38 78 42 70C44 80 46 84 50 86C48 72 48 60 52 46Z"/>
+    <ellipse cx="50" cy="104" rx="9" ry="11" fill="#fff6e5"/>
+   </g>
+  </svg>
+  <b id="wn">1</b>
+  <p id="wt">day streak</p>
+  <small>Every exercise done today.</small>
+  <button id="wok" type="button">Nice</button>
+ </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const mon=d=>add(d,-((d.getDay()+6)%7));
+const tk=()=>key(new Date());
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const ico=p=>`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${p}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CHECK=ico('M5 12.5l4.5 4.5L19 7.5'),MINUS=ico('M6 12h12'),PLUS=ico('M6 12h12M12 6v12'),CROSS=ico('M7 7l10 10M17 7L7 17');
+const DAYS=['M','T','W','T','F','S','S'];
+const TITLES={today:'Today',prog:'Progress',set:'Settings'};
+const LS='workout-streak-v1';
+// Inside Claude the page runs in a frame and saves to the account; on its own (home screen app) it saves on the device.
+const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+const standalone=!framed&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches);
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+
+// Logan's routine: the starting point until he changes it
+const DEF=[['squat','Goblet squats','25 lb',20],['curl','Bicep curls','each arm',20],['press','Shoulder presses','',20],['push','Push-ups','',10],['sit','Sit-ups','',20]]
+ .map(([id,name,note,reps])=>({id,name,note,reps,start:reps}));
+const S={ex:DEF,goals:[{from:'',goal:3}],days:{},ready:false,mode:'off'};
+const Q={};
+let planRef=null,daysCol=null,shown=tk(),timer=0,lt=0,dirty=false,tt=0;
+
+const note=(m,e)=>{const n=$('#note');n.textContent=m;n.dataset.err=e?'1':''};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true},2600)};
+const goalFor=wk=>{let g=3;for(const e of S.goals)if(e.from<=wk)g=e.goal;return g};
+
+function apply(v){
+ if(Array.isArray(v.ex)){const ex=v.ex.filter(e=>e&&e.id&&e.name).map(e=>({id:String(e.id).slice(0,40),name:String(e.name).slice(0,40),note:String(e.note||'').slice(0,40),reps:clamp(Math.round(+e.reps)||1,1,999),start:clamp(Math.round(+e.start)||Math.round(+e.reps)||1,1,999)}));if(ex.length)S.ex=ex}
+ if(Array.isArray(v.goals)&&v.goals.length)S.goals=v.goals.map(g=>({from:String(g.from||''),goal:clamp(Math.round(+g.goal)||3,1,7)})).sort((a,b)=>a.from<b.from?-1:1);
+ if(v.days&&typeof v.days==='object'){const days={};for(const k in v.days){const d=v.days[k];if(/^\d{4}-\d\d-\d\d$/.test(k)&&d&&d.done&&typeof d.done==='object')days[k]={date:k,done:{...d.done},complete:!!d.complete}}S.days=days}
+}
+
+// Streak = workouts done since the last week that missed its goal.
+// The current week never resets (it is still in progress), nor does the first week.
+function stats(){
+ const t=tk(),cur=mon(new Date()),ck=key(cur);
+ const done=new Set(Object.keys(S.days).filter(k=>S.days[k].complete&&k<=t));
+ const ks=Object.keys(S.days).sort();
+ const first=mon(parse(ks.length&&ks[0]<t?ks[0]:t));
+ const cnt=w=>{let n=0;for(let i=0;i<7;i++)if(done.has(key(add(w,i))))n++;return n};
+ let s=0,best=0;
+ for(let w=first;w<=cur;w=add(w,7)){
+  const n=cnt(w),wk=key(w);
+  if(wk===ck||+w===+first||n>=goalFor(wk)){s+=n;best=Math.max(best,s)}
+  else{best=Math.max(best,s+n);s=0}
+ }
+ return{s,best,total:done.size,week:cnt(cur),goal:goalFor(ck),first:+first===+cur,done,cur,t};
+}
+
+function hero(st){
+ const i=(new Date().getDay()+6)%7;
+ $('#num').textContent=st.s;
+ $('#meta').textContent=st.total?`Best ${st.best} · ${st.total} workout${st.total===1?'':'s'} total`:'Rest days won’t break it';
+ $('#hero').classList.toggle('cold',!st.s);
+ const f=$('#flame');f.classList.toggle('off',!st.s);f.style.setProperty('--s',(.84+Math.min(.16,st.s*.012)).toFixed(3));
+ $('#wk').innerHTML=DAYS.map((l,j)=>{const k=key(add(st.cur,j)),d=st.done.has(k);return`<div class="d${d?' done':''}${k===st.t?' now':''}${k>st.t?' fut':''}"><span>${l}</span><i>${d?CHECK:''}</i></div>`}).join('');
+ const need=st.goal-st.week,left=7-i-(st.done.has(st.t)?1:0),when=i===6?'today':'by Sunday',head=`${st.week} of ${st.goal} this week`;
+ $('#msg').textContent=!st.s?'Finish today’s workout to light your streak.'
+  :need<=0?`${head} — goal hit, your streak is safe.`
+  :st.first?`${head}. Your first week can’t break the streak.`
+  :need<=left?`${head} — ${need} more ${when} to keep it going.`
+  :`${head} — not enough days left, so it resets Monday.`;
+}
+
+function buildList(){
+ $('#list').innerHTML=S.ex.map(e=>`<li class="ex" data-id="${esc(e.id)}"><button class="tick act" type="button" aria-pressed="false"><span class="box">${CHECK}</span><span><span class="nm">${esc(e.name)}</span><span class="sub"></span></span></button><div class="rep"><button class="pm act" type="button" data-d="-1" aria-label="One less rep, ${esc(e.name)}">${MINUS}</button><span class="n"><b></b><small>reps</small></span><button class="pm plus act" type="button" data-d="1" aria-label="One more rep, ${esc(e.name)}">${PLUS}</button></div></li>`).join('');
+}
+function list(){
+ const d=S.days[tk()];let c=0;
+ for(const li of $('#list').children){
+  const e=S.ex.find(x=>x.id===li.dataset.id);if(!e)continue;
+  const on=!!d&&d.done[e.id]!=null;if(on)c++;
+  li.classList.toggle('on',on);li.querySelector('.tick').setAttribute('aria-pressed',on);
+  li.querySelector('.n b').textContent=e.reps;
+  const up=e.reps-e.start;
+  li.querySelector('.sub').innerHTML=[e.note&&esc(e.note),up>0&&`<em>+${up} since start</em>`].filter(Boolean).join(' · ');
+ }
+ $('#cnt').textContent=`${c} of ${S.ex.length}`;
+ $('.bar i').style.width=(S.ex.length?c/S.ex.length*100:0)+'%';
+}
+
+function hist(st){
+ const start=add(st.cur,-77);
+ let h='<span></span>'+['M','','W','','F','','S'].map(l=>`<span>${l}</span>`).join('');
+ for(let w=0;w<12;w++){
+  const m=add(start,w*7),lab=m.getDate()<=7||(w===0&&add(m,7).getDate()>7);
+  h+=`<span>${lab?m.toLocaleDateString('en-US',{month:'short'}):''}</span>`;
+  for(let j=0;j<7;j++){
+   const k=key(add(m,j)),d=S.days[k];
+   const c=k>st.t?'f':d&&d.complete?'c':d&&Object.keys(d.done).length?'p':'';
+   h+=`<i class="${c}${k===st.t?' t':''}"></i>`;
+  }
+ }
+ $('#grid').innerHTML=h;
+ $('#tot').textContent=st.total?'':'Fills in as you finish workouts.';
+}
+
+function trend(){
+ const ks=Object.keys(S.days).sort();
+ $('#trend').innerHTML=S.ex.map(e=>{
+  const pts=ks.filter(k=>S.days[k].done[e.id]!=null).map(k=>+S.days[k].done[e.id]).filter(n=>n>0).slice(-24);
+  const lo=Math.min(...pts),hi=Math.max(...pts),y=p=>hi===lo?15:26-(p-lo)/(hi-lo)*22,up=e.reps-e.start;
+  const line=pts.length>1?`<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map((p,i)=>`${(i/(pts.length-1)*100).toFixed(1)},${y(p).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--hot2)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`:'<span class="tw">Shows after 2 workouts</span>';
+  return`<li><div><span class="nm">${esc(e.name)}</span><span class="sub">${e.start} → ${e.reps} reps</span></div>${line}<b class="${up>0?'up':''}">${up>0?'+'+up:up}</b></li>`;
+ }).join('');
+}
+
+function render(){
+ const st=stats();
+ $('#date').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+ hero(st);list();hist(st);trend();
+ $('#s1').textContent=st.s;$('#s2').textContent=st.best;$('#s3').textContent=st.total;$('#gv').textContent=st.goal;
+ document.body.classList.toggle('wait',!S.ready);
+}
+
+// Saving. Account: one write at a time per document, rapid taps folded together. Device: one small record.
+function save(p,data,ms){
+ const q=Q[p]||(Q[p]={busy:false,next:null,t:0});
+ q.next=JSON.parse(JSON.stringify(data));clearTimeout(q.t);q.t=setTimeout(()=>flush(p),ms);
+}
+async function flush(p,again){
+ const q=Q[p];clearTimeout(q.t);if(q.busy||!q.next)return;
+ const data=q.next;q.next=null;q.busy=true;let ok=true;
+ try{await(p==='plan'?planRef:daysCol.doc(p.slice(5))).set(data)}
+ catch(err){
+  ok=false;
+  if(err&&err.code==='unavailable'&&!again){q.busy=false;if(!q.next)q.next=data;q.t=setTimeout(()=>flush(p,1),700+Math.random()*900);return}
+  note(err&&err.code==='quota_exceeded'?'Storage is full, so that change wasn’t saved.':'Couldn’t save that change — check your connection.',1);
+ }
+ q.busy=false;
+ if(ok&&$('#note').dataset.err)note('');
+ if(q.next)flush(p);
+}
+function saveLocal(){clearTimeout(lt);lt=0;try{localStorage.setItem(LS,JSON.stringify({v:1,ex:S.ex,goals:S.goals,days:S.days}))}catch(e){note('Couldn’t save on this device — storage may be full.',1)}}
+const queueLocal=()=>{clearTimeout(lt);lt=setTimeout(saveLocal,150)};
+const savePlan=()=>{if(S.mode==='db')save('plan',{ex:S.ex,goals:S.goals,v:1},500);else if(S.mode==='local')queueLocal()};
+const saveDay=(k,ms)=>{if(S.mode==='db')save('days/'+k,S.days[k],ms);else if(S.mode==='local')queueLocal()};
+const flushAll=()=>{for(const p in Q)flush(p);if(lt)saveLocal()};
+
+function toggle(id){
+ const e=S.ex.find(x=>x.id===id);if(!e||!S.ready)return;
+ const k=tk(),o=S.days[k],d={date:k,done:{...(o?o.done:{})},complete:false},was=!!(o&&o.complete);
+ if(d.done[id]!=null)delete d.done[id];else d.done[id]=e.reps;
+ d.complete=S.ex.every(x=>d.done[x.id]!=null);
+ S.days[k]=d;saveDay(k,0);render();
+ if(d.complete&&!was)win();
+}
+function bump(id,dl){
+ const e=S.ex.find(x=>x.id===id);if(!e||!S.ready)return;
+ const r=clamp(e.reps+dl,1,999);if(r===e.reps)return;
+ e.reps=r;
+ const k=tk(),d=S.days[k];
+ if(d&&d.done[id]!=null){S.days[k]={...d,done:{...d.done,[id]:r}};saveDay(k,400)}
+ savePlan();render();
+}
+function goal(dl){
+ if(!S.ready)return;
+ const wk=key(mon(new Date())),g=clamp(goalFor(wk)+dl,1,7);if(g===goalFor(wk))return;
+ S.goals=S.goals.filter(x=>x.from!==wk).concat({from:wk,goal:g}).sort((a,b)=>a.from<b.from?-1:1);
+ savePlan();render();
+}
+
+const erow=e=>`<div class="er" data-id="${esc(e.id)}"><input class="en" id="n-${esc(e.id)}" aria-label="Exercise name" maxlength="40" placeholder="Exercise name" value="${esc(e.name)}"><input class="erp" id="r-${esc(e.id)}" aria-label="Reps" type="number" inputmode="numeric" min="1" max="999" value="${e.reps}"><button class="pm" type="button" aria-label="Remove ${esc(e.name||'exercise')}">${CROSS}</button><input class="eo" id="o-${esc(e.id)}" aria-label="Detail" maxlength="40" placeholder="Detail, like 25 lb or each arm" value="${esc(e.note)}"></div>`;
+function setDirty(d){dirty=d;$('#eb').hidden=!d}
+function buildEditor(){$('#ed').innerHTML=S.ex.map(erow).join('');setDirty(false)}
+function saveEdit(){
+ if(!S.ready)return;
+ const ex=[...$('#ed').children].map(r=>{
+  const id=r.dataset.id,o=S.ex.find(x=>x.id===id),reps=clamp(parseInt(r.querySelector('.erp').value,10)||1,1,999);
+  return{id,name:r.querySelector('.en').value.trim(),note:r.querySelector('.eo').value.trim(),reps,start:o?o.start:reps};
+ }).filter(e=>e.name);
+ if(!ex.length){toast('Keep at least one exercise');return}
+ S.ex=ex;savePlan();
+ const k=tk(),d=S.days[k];
+ if(d){const c=ex.every(x=>d.done[x.id]!=null);if(c!==d.complete){S.days[k]={...d,complete:c};saveDay(k,0)}}
+ buildList();buildEditor();render();toast('Exercises saved');
+}
+
+function backupUI(){
+ $('#where').textContent=S.mode==='db'?'Your workouts are saved to your Claude account. Copy a backup to move them into the phone app.'
+  :S.mode==='local'?'Your workouts are saved on this device. Copy a backup now and then and keep it in Notes, so a new phone never costs you your streak.'
+  :'Saving is off in this view.';
+ $('#rs').hidden=S.mode!=='local';
+}
+
+function show(v){
+ for(const k in TITLES)$('#v-'+k).hidden=k!==v;
+ $$('.tb').forEach(b=>{const on=b.dataset.v===v;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ $('#title').textContent=TITLES[v];
+ if(v==='set'&&!dirty)buildEditor();
+ window.scrollTo(0,0);
+}
+
+function win(){
+ $('#wn').textContent=stats().s;
+ const w=$('#win');w.hidden=false;
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const cs=['#ff3b30','#ff8a3d','#ffffff','#ffb340'];
+  for(let j=0;j<36;j++){const c=document.createElement('i');c.className='cf';c.style.cssText=`left:${(Math.random()*100).toFixed(1)}vw;background:${cs[j%4]};animation-delay:${(Math.random()*.5).toFixed(2)}s;--x:${Math.round(Math.random()*140-70)}px;--r:${Math.round(Math.random()*900-450)}deg`;w.append(c)}
+ }
+ $('#wok').focus({preventScroll:true});
+ clearTimeout(win.t);win.t=setTimeout(hide,4000);
+}
+function hide(){const w=$('#win');if(w.hidden)return;w.hidden=true;w.querySelectorAll('.cf').forEach(c=>c.remove())}
+
+$('#list').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const id=b.closest('.ex').dataset.id;if(b.classList.contains('tick'))toggle(id);else bump(id,+b.dataset.d)});
+$('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('.tb');if(b)show(b.dataset.v)});
+$('#gm').addEventListener('click',()=>goal(-1));
+$('#gp').addEventListener('click',()=>goal(1));
+$('#ed').addEventListener('input',()=>setDirty(true));
+$('#ed').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b){b.closest('.er').remove();setDirty(true)}});
+$('#add').addEventListener('click',()=>{$('#ed').insertAdjacentHTML('beforeend',erow({id:'x'+Date.now().toString(36),name:'',note:'',reps:10}));setDirty(true);$('#ed').lastElementChild.querySelector('.en').focus()});
+$('#cx').addEventListener('click',buildEditor);
+$('#sv').addEventListener('click',saveEdit);
+$('#bk').addEventListener('click',async()=>{
+ const txt=JSON.stringify({app:'workout-streak',v:1,ex:S.ex,goals:S.goals,days:S.days});
+ try{await navigator.clipboard.writeText(txt);$('#bt').hidden=true;toast('Backup copied')}
+ catch(e){const t=$('#bt');t.value=txt;t.hidden=false;t.focus();t.select();toast('Copy the text below')}
+});
+$('#rs').addEventListener('click',()=>{const w=$('#rw');w.hidden=!w.hidden;if(!w.hidden)$('#rt').focus()});
+$('#rgo').addEventListener('click',()=>{
+ let v=null;try{v=JSON.parse($('#rt').value)}catch(e){}
+ if(!v||!Array.isArray(v.ex)||!v.days||typeof v.days!=='object'){toast('That doesn’t look like a backup');return}
+ apply(v);saveLocal();buildList();buildEditor();render();$('#rw').hidden=true;$('#rt').value='';toast('Backup restored');
+});
+$('#win').addEventListener('click',hide);
+$('#instx').addEventListener('click',()=>{$('#inst').hidden=true;try{localStorage.setItem(LS+'-hint','1')}catch(e){}});
+addEventListener('pagehide',flushAll);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushAll();else if(tk()!==shown){shown=tk();render()}});
+setInterval(()=>{if(tk()!==shown){shown=tk();render()}},30000);
+
+function startLocal(){
+ try{const v=JSON.parse(localStorage.getItem(LS)||'null');if(v)apply(v)}catch(e){}
+ S.mode='local';S.ready=true;
+ try{navigator.storage.persist().catch(()=>{})}catch(e){}
+ let seen=false;try{seen=!!localStorage.getItem(LS+'-hint')}catch(e){}
+ if(!standalone&&!seen){$('#instt').textContent=ios?'Install it: tap Share, then Add to Home Screen.':'Install it from your browser menu: Add to Home screen or Install app.';$('#inst').hidden=false}
+ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+ buildList();render();backupUI();
+}
+
+async function boot(){
+ buildList();render();
+ if(!framed)return startLocal();
+ note('Loading your progress…');
+ timer=setTimeout(()=>{if(!S.ready)note('Can’t reach your saved progress yet — check your connection.',1)},10000);
+ const off=m=>{clearTimeout(timer);S.ready=true;S.mode='off';note(m,1);render();backupUI()};
+ try{
+  let c=window.claude;
+  for(let i=0;!(c&&c.use)&&i<30;i++){await new Promise(r=>setTimeout(r,100));c=window.claude}
+  const db=c&&c.use?await c.use('db'):null,u=db?await c.use('user'):null,uid=u?await u.id():null;
+  if(!db||!uid)return off('Saving is off in this view, so checks and reps here won’t be kept.');
+  planRef=db.doc('data/users/'+uid+'/plan');daysCol=planRef.collection('days');
+  const[p,ds]=await Promise.all([planRef.get(),daysCol.limit(1000).get()]);
+  const v=p.exists?{...(p.data()||{})}:{},days={};
+  for(const s of ds.docs)days[s.id]=s.data();
+  v.days=days;apply(v);
+  clearTimeout(timer);S.ready=true;S.mode='db';
+  note(p.metadata.fromCache||ds.metadata.fromCache?'Offline right now — showing your last saved copy.':'');
+  buildList();render();backupUI();
+ }catch(err){off('Couldn’t load your saved progress, so changes won’t be saved this visit.')}
+}
+boot();
+}
+</script>
+</body>
+</html>
