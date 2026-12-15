@@ -2,7 +2,7 @@
 
 A black, phone-first workout tracker. Check off each exercise, and finishing all of them adds a day to your streak. Use + and − to raise your reps as you get stronger.
 
-**Live app:** https://loganmakesaigames.github.io/workout-streak/
+**Live app:** https://loganmakesaigames.github.io/Workout-streak/
 
 ## Install on iPhone
 
