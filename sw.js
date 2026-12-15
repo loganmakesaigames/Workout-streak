@@ -1,6 +1,8 @@
-// Offline support: serve the app from cache, refresh the cache in the background.
-const CACHE = 'streak-v1';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+// Offline support. App files: try the network first (so updates show up right away), fall back to the
+// saved copy when offline. Firebase library files never change for a given version, so they come from cache.
+const CACHE = 'streak-v2';
+const FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+const FIREBASE = 'https://www.gstatic.com/firebasejs/';
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
@@ -14,13 +16,25 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(caches.open(CACHE).then(async cache => {
-    const hit = await cache.match(req, { ignoreSearch: true });
-    const fresh = fetch(req).then(res => {
+  if (req.method !== 'GET') return;
+  if (req.url.startsWith(FIREBASE)) {
+    e.respondWith(caches.open(CACHE).then(async cache => {
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
       if (res.ok) cache.put(req, res.clone());
       return res;
-    }).catch(() => hit);
-    return hit || fresh;
+    }));
+    return;
+  }
+  if (new URL(req.url).origin !== location.origin) return;
+  e.respondWith(caches.open(CACHE).then(async cache => {
+    const net = fetch(req).then(res => {
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    });
+    const slow = new Promise(res => setTimeout(() => res(null), 3000));
+    const res = await Promise.race([net.catch(() => null), slow]);
+    return res || (await cache.match(req, { ignoreSearch: true })) || net;
   }));
 });

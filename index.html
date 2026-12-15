@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Workout streak</title>
-<meta name="claude:search" content="A sleek black workout tracker app with a day streak. Tick off each exercise; finishing all of them lights a flame and adds a day to the streak, and plus and minus buttons raise each exercise's reps over time. Tabs for today's checklist, progress (12-week history and rep trends) and settings (weekly goal, editing exercises, backup). Like a habit tracker or streak app for home workouts.">
+<meta name="claude:search" content="A sleek black workout tracker app with a day streak. Tick off each exercise; finishing all of them lights a flame and adds a day to the streak, and plus and minus buttons raise each exercise's reps over time. Exercises are ordered automatically: big lifts first, small muscles next, core last. Tabs for today's checklist, progress (12-week history and rep trends) and settings (weekly goal, editing exercises, backup). Like a habit tracker or streak app for home workouts.">
 <meta name="theme-color" content="#000000">
 <!--pwa-->
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,6 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Streak">
+<script src="config.js"></script>
 <!--/pwa-->
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#0e0e10;--card2:#1c1c1e;--line:rgba(255,255,255,.08);--ink:#f5f5f7;--mute:#8e8e93;--hot:#ff4d2e;--hot2:#ff8a3d;--grad:linear-gradient(135deg,#ff3b30,#ff8a3d);--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;--round:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,"Segoe UI",sans-serif}
@@ -21,7 +22,7 @@
 html{background:#000}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
-input,textarea{font:inherit;font-size:16px;color:inherit}
+input,textarea,select{font:inherit;font-size:16px;color:inherit}
 :focus-visible{outline:2px solid var(--hot2);outline-offset:2px}
 h1,h2{margin:0;letter-spacing:-.02em}
 .app{max-width:560px;margin:0 auto;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
@@ -66,6 +67,7 @@ h1,h2{margin:0;letter-spacing:-.02em}
 .sh span{margin-left:auto;color:var(--mute);font-weight:600;font-variant-numeric:tabular-nums}
 .bar{height:6px;border-radius:6px;background:var(--card2);margin:10px 2px 0;overflow:hidden}
 .bar i{display:block;height:100%;width:0;border-radius:inherit;background:var(--grad);transition:width .35s}
+#why{margin:8px 2px 0;font-size:13px;color:var(--mute)}
 #note{margin:10px 2px 0;font-size:14px;color:var(--mute)}
 #note:empty{display:none}
 #list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
@@ -108,6 +110,7 @@ h1,h2{margin:0;letter-spacing:-.02em}
  </div>
  <div class="sh"><h2>Exercises</h2><span id="cnt"></span></div>
  <div class="bar"><i></i></div>
+ <p id="why">Auto-ordered: big lifts first, small muscles next, core last.</p>
  <p id="note" role="status"></p>
  <ul id="list"></ul>
 </section>
@@ -153,14 +156,17 @@ h1,h2{margin:0;letter-spacing:-.02em}
 .gc span,.fine{font-size:14px;color:var(--mute)}
 .fine{margin:12px 2px 0}
 #ed{display:grid;gap:8px;margin-top:12px}
-.er{display:grid;grid-template-columns:minmax(0,1fr) 72px 44px;gap:8px;padding:10px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
-.er input,textarea{width:100%;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #2c2c2e;background:#000}
-.er .eo{grid-column:1/3}
+.er{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) 72px 44px;gap:8px;padding:10px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+.er .en{grid-column:1/3}
+.er input,.er select,textarea{width:100%;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #2c2c2e;background:#000}
+.er .eo{grid-column:1/2}
+.er select{grid-column:2/5;padding:0 6px}
 .er .pm{color:var(--mute)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .btn{min-height:44px;padding:0 18px;border-radius:999px;background:var(--card2);font-weight:600}
 .btn.pri{background:var(--ink);color:#000}
 .btn.grow{flex:1}
+#who{margin:0;font-size:15px}
 textarea{display:block;margin-top:12px;min-height:110px;padding:10px 12px;resize:vertical;font-size:14px}
 </style>
 <section class="view" id="v-set" hidden>
@@ -174,9 +180,14 @@ textarea{display:block;margin-top:12px;min-height:110px;padding:10px 12px;resize
  </div>
  <p class="fine">Rest days never break your streak. Hit your weekly goal by Sunday or it resets on Monday.</p>
  <div class="sh"><h2>Exercises</h2></div>
+ <p class="fine">Add or edit exercises and the app puts them in the best order. The type is picked from the name; change it if it guessed wrong.</p>
  <div id="ed"></div>
  <div class="row"><button class="btn act" id="add" type="button">Add exercise</button></div>
  <div class="row" id="eb" hidden><button class="btn grow" id="cx" type="button">Cancel</button><button class="btn pri grow act" id="sv" type="button">Save changes</button></div>
+ <div id="accw" hidden>
+  <div class="sh"><h2>Account</h2></div>
+  <div class="card"><p id="who"></p><div class="row"><button class="btn pri" id="signin" type="button">Sign in with Google</button><button class="btn" id="signout" type="button">Sign out</button></div></div>
+ </div>
  <div class="sh"><h2>Backup</h2></div>
  <p class="fine" id="where"></p>
  <div class="row"><button class="btn act" id="bk" type="button">Copy backup</button><button class="btn act" id="rs" type="button">Restore</button></div>
@@ -192,7 +203,7 @@ textarea{display:block;margin-top:12px;min-height:110px;padding:10px 12px;resize
 .tb svg{width:26px;height:26px}
 .tb.on{color:var(--ink)}
 .tb.on svg{color:var(--hot2)}
-#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:15;max-width:calc(100% - 32px);padding:10px 16px;border-radius:999px;background:var(--ink);color:#000;font-size:15px;font-weight:600;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:35;max-width:calc(100% - 32px);padding:10px 16px;border-radius:999px;background:var(--ink);color:#000;font-size:15px;font-weight:600;text-align:center}
 </style>
 <nav class="tabs" aria-label="Sections">
  <button class="tb on" type="button" data-v="today" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5C12.7 5.9 15.7 7.6 17.2 10.7C18.9 14.3 17.9 19.8 12.2 21.3C7.2 22.5 4.3 18.9 5 14.9C5.4 12.6 6.8 11.1 8.1 10C8.2 11.8 8.9 13 10.2 13.6C9.6 9.8 10.5 6 12 2.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Today</span></button>
@@ -205,13 +216,22 @@ textarea{display:block;margin-top:12px;min-height:110px;padding:10px 12px;resize
 #win{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.86)}
 .wc{width:min(340px,100%);padding:30px 24px 24px;border-radius:32px;text-align:center;border:1px solid var(--line);background:radial-gradient(80% 60% at 50% 28%,rgba(255,77,46,.3),transparent 70%),var(--card);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
 @keyframes pop{from{transform:scale(.7);opacity:0}}
-.wc svg{width:112px;overflow:visible}
+.wc svg,#gate svg{width:112px;overflow:visible}
 #wn{display:block;font:800 92px/.9 var(--round);letter-spacing:-.04em;margin-top:8px}
 .wc p{margin:2px 0 0;font-size:20px;font-weight:700}
 .wc small{display:block;margin:6px 0 20px;font-size:15px;color:var(--mute)}
 #wok{min-height:48px;padding:0 36px;border-radius:999px;background:var(--ink);color:#000;font-weight:700}
 .cf{position:fixed;top:-16px;width:7px;height:13px;border-radius:2px;pointer-events:none;animation:fall 1.9s cubic-bezier(.3,.5,.6,1) forwards}
 @keyframes fall{to{transform:translate(var(--x),110vh) rotate(var(--r))}}
+#gate{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top,0px)) 24px max(24px,env(safe-area-inset-bottom,0px));background:radial-gradient(70% 45% at 50% 32%,rgba(255,77,46,.2),transparent 70%),#000;text-align:center}
+.gi{width:min(360px,100%)}
+#gate h1{font-size:34px;font-weight:800;margin-top:16px}
+#gate p{margin:10px 0 0;color:var(--mute)}
+#gmsg{color:#ff8a7a!important}
+#gmsg:empty{display:none}
+#gbtn{width:100%;min-height:52px;margin-top:26px;border-radius:999px;background:var(--ink);color:#000;font-size:17px;font-weight:700}
+#gbtn:disabled{opacity:.6}
+#gskip{min-height:44px;margin-top:10px;color:var(--mute);font-weight:600}
 </style>
 <div id="win" hidden>
  <div class="wc" role="dialog" aria-modal="true" aria-labelledby="wt">
@@ -227,6 +247,22 @@ textarea{display:block;margin-top:12px;min-height:110px;padding:10px 12px;resize
   <p id="wt">day streak</p>
   <small>Every exercise done today.</small>
   <button id="wok" type="button">Nice</button>
+ </div>
+</div>
+<div id="gate" hidden>
+ <div class="gi">
+  <svg viewBox="0 0 100 132" aria-hidden="true">
+   <ellipse cx="50" cy="88" rx="58" ry="54" fill="url(#gl)"/>
+   <path fill="url(#go)" d="M52 2C56 24 74 34 82 54C90 74 86 104 70 118C62 125 56 128 50 128C30 128 14 112 14 90C14 74 22 62 30 52C30 64 34 72 42 76C38 56 40 30 52 2Z"/>
+   <path fill="url(#gi)" d="M52 46C56 62 70 72 70 92C70 108 62 118 50 118C38 118 30 108 30 96C30 84 38 78 42 70C44 80 46 84 50 86C48 72 48 60 52 46Z"/>
+   <ellipse cx="50" cy="104" rx="9" ry="11" fill="#fff6e5"/>
+  </svg>
+  <h1>Workout streak</h1>
+  <p>Sign in with Google so your streak and reps are saved to your account.</p>
+  <p id="gnote" hidden>The workouts already on this phone will move into your account.</p>
+  <p id="gmsg" role="alert"></p>
+  <button id="gbtn" type="button">Continue with Google</button>
+  <button id="gskip" type="button" hidden>Use without signing in for now</button>
  </div>
 </div>
 
@@ -245,27 +281,61 @@ const ico=p=>`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"
 const CHECK=ico('M5 12.5l4.5 4.5L19 7.5'),MINUS=ico('M6 12h12'),PLUS=ico('M6 12h12M12 6v12'),CROSS=ico('M7 7l10 10M17 7L7 17');
 const DAYS=['M','T','W','T','F','S','S'];
 const TITLES={today:'Today',prog:'Progress',set:'Settings'};
-const LS='workout-streak-v1';
-// Inside Claude the page runs in a frame and saves to the account; on its own (home screen app) it saves on the device.
+const LS='workout-streak-v1',DAYKEY=/^\d{4}-\d\d-\d\d$/;
+// Inside Claude the page runs in a frame and saves to the Claude account. On its own (the home screen app)
+// it saves on the phone, and with config.js filled in, to the person's Google account through Firebase.
 const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 const standalone=!framed&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches);
 const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const CFG=window.STREAK_CONFIG||{};
+const cloudOn=!framed&&!!(CFG.firebase&&CFG.firebase.apiKey&&CFG.googleClientId);
+const FBV='https://www.gstatic.com/firebasejs/13.4.0/';
+
+// Exercise order: power moves while fresh, then big lower-body lifts, then upper-body compounds
+// (chest and back before shoulders, alternating push and pull), then small muscles, core, cardio last.
+// [label, group, size within group, movement pattern]
+const TYPES={power:['Power',0,0,'power'],legs:['Legs',1,0,'legs'],push:['Push',2,0,'push'],pull:['Pull',2,0,'pull'],shoulders:['Shoulders',2,1,'push'],other:['Other',3,0,'other'],iso:['Isolation',4,0,'iso'],core:['Core',5,0,'core'],cardio:['Cardio',6,0,'cardio']};
+const RULES=[
+ ['power',/\b(box jumps?|jump squats?|squat jumps?|broad jumps?|tuck jumps?|jumping lunges?|plyo\w*|clap push[- ]?ups?|explosive|power cleans?|cleans?|snatch\w*|ball slams?|slams?|med(icine)? ball|kettlebell swings?|kb swings?|swings?|skaters?)\b/],
+ ['core',/\b(sit[- ]?ups?|crunch\w*|planks?|leg raises?|knee raises?|flutter kicks?|russian twists?|mountain climbers?|dead ?bugs?|v[- ]?ups?|hollow\w*|ab wheel|roll[- ]?outs?|toe touch\w*|bird ?dogs?|supermans?|abs?|core|obliques?|side bends?|l[- ]?sits?)\b/],
+ ['shoulders',/\b(shoulder press\w*|overhead press\w*|ohp|military press\w*|arnold\w*|push press\w*|pike push[- ]?ups?|handstand\w*)\b/],
+ ['iso',/\b(curls?|hammer\w*|concentration|preacher|triceps?|skull ?crushers?|kickbacks?|extensions?|lateral raises?|side raises?|front raises?|rear delts?|reverse fl(y|ies|yes)|fl(y|ies|yes)|raises?|shrugs?|calf|calves|wrists?|forearms?|pullovers?|wall sits?)\b/],
+ ['pull',/\b(rows?|pull[- ]?ups?|chin[- ]?ups?|pull ?downs?|lat pull\w*|face pulls?|renegade\w*)\b/],
+ ['legs',/\b(squats?|deadlifts?|rdls?|romanian|lunges?|step[- ]?ups?|hip thrusts?|glute bridges?|bridges?|good mornings?|thrusters?|leg press\w*|pistols?|bulgarian|sumo|goblet)\b/],
+ ['push',/\b(push[- ]?ups?|press[- ]?ups?|bench\w*|floor press\w*|chest press\w*|dips?|press\w*)\b/],
+ ['cardio',/\b(run\w*|jog\w*|sprints?|jumping jacks?|jump ?rope|skipping|high knees|burpees?|bike|biking|cycling|cardio|stairs?|walk\w*|swim\w*|elliptical|treadmill)\b/]
+];
+const detect=n=>{const s=String(n).toLowerCase();for(const[t,r]of RULES)if(r.test(s))return t;return'other'};
+const typeOf=e=>e.type&&e.type!=='auto'&&TYPES[e.type]?e.type:detect(e.name);
+function order(list){
+ const items=list.map((e,i)=>{const T=TYPES[typeOf(e)];return{e,i,g:T[1],s:T[2],p:T[3]}}).sort((a,b)=>a.g-b.g||a.s-b.s||a.i-b.i);
+ const out=[];
+ while(items.length){
+  let j=0;const prev=out.length?out[out.length-1].p:'';
+  if(items[0].p===prev){const k=items.findIndex(x=>x.g===items[0].g&&x.p!==prev);if(k>0)j=k}
+  out.push(items.splice(j,1)[0]);
+ }
+ return out.map(x=>x.e);
+}
 
 // Logan's routine: the starting point until he changes it
 const DEF=[['squat','Goblet squats','25 lb',20],['curl','Bicep curls','each arm',20],['press','Shoulder presses','',20],['push','Push-ups','',10],['sit','Sit-ups','',20]]
- .map(([id,name,note,reps])=>({id,name,note,reps,start:reps}));
-const S={ex:DEF,goals:[{from:'',goal:3}],days:{},ready:false,mode:'off'};
-const Q={};
-let planRef=null,daysCol=null,shown=tk(),timer=0,lt=0,dirty=false,tt=0;
+ .map(([id,name,note,reps])=>({id,name,note,reps,start:reps,type:'auto'}));
+const fresh=()=>DEF.map(e=>({...e}));
+const S={ex:fresh(),goals:[{from:'',goal:3}],days:{},pu:0,ready:false,mode:'off',uid:null,email:'',mirrorUid:null};
+const Q={},CT={};
+let planRef=null,daysCol=null,FB=null,shown=tk(),timer=0,lt=0,dirty=false,tt=0;
 
 const note=(m,e)=>{const n=$('#note');n.textContent=m;n.dataset.err=e?'1':''};
-const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true},2600)};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true},2800)};
 const goalFor=wk=>{let g=3;for(const e of S.goals)if(e.from<=wk)g=e.goal;return g};
+const cleanDay=(k,d)=>({date:k,done:{...d.done},complete:!!d.complete,u:+d.u||0});
 
 function apply(v){
- if(Array.isArray(v.ex)){const ex=v.ex.filter(e=>e&&e.id&&e.name).map(e=>({id:String(e.id).slice(0,40),name:String(e.name).slice(0,40),note:String(e.note||'').slice(0,40),reps:clamp(Math.round(+e.reps)||1,1,999),start:clamp(Math.round(+e.start)||Math.round(+e.reps)||1,1,999)}));if(ex.length)S.ex=ex}
+ if(Array.isArray(v.ex)){const ex=v.ex.filter(e=>e&&e.id&&e.name).map(e=>({id:String(e.id).slice(0,40),name:String(e.name).slice(0,40),note:String(e.note||'').slice(0,40),reps:clamp(Math.round(+e.reps)||1,1,999),start:clamp(Math.round(+e.start)||Math.round(+e.reps)||1,1,999),type:TYPES[e.type]?e.type:'auto'}));if(ex.length)S.ex=ex}
  if(Array.isArray(v.goals)&&v.goals.length)S.goals=v.goals.map(g=>({from:String(g.from||''),goal:clamp(Math.round(+g.goal)||3,1,7)})).sort((a,b)=>a.from<b.from?-1:1);
- if(v.days&&typeof v.days==='object'){const days={};for(const k in v.days){const d=v.days[k];if(/^\d{4}-\d\d-\d\d$/.test(k)&&d&&d.done&&typeof d.done==='object')days[k]={date:k,done:{...d.done},complete:!!d.complete}}S.days=days}
+ if(v.days&&typeof v.days==='object'){const days={};for(const k in v.days){const d=v.days[k];if(DAYKEY.test(k)&&d&&d.done&&typeof d.done==='object')days[k]=cleanDay(k,d)}S.days=days}
+ if('pu' in v)S.pu=+v.pu||0;
 }
 
 // Streak = workouts done since the last week that missed its goal.
@@ -301,7 +371,7 @@ function hero(st){
 }
 
 function buildList(){
- $('#list').innerHTML=S.ex.map(e=>`<li class="ex" data-id="${esc(e.id)}"><button class="tick act" type="button" aria-pressed="false"><span class="box">${CHECK}</span><span><span class="nm">${esc(e.name)}</span><span class="sub"></span></span></button><div class="rep"><button class="pm act" type="button" data-d="-1" aria-label="One less rep, ${esc(e.name)}">${MINUS}</button><span class="n"><b></b><small>reps</small></span><button class="pm plus act" type="button" data-d="1" aria-label="One more rep, ${esc(e.name)}">${PLUS}</button></div></li>`).join('');
+ $('#list').innerHTML=order(S.ex).map(e=>`<li class="ex" data-id="${esc(e.id)}"><button class="tick act" type="button" aria-pressed="false"><span class="box">${CHECK}</span><span><span class="nm">${esc(e.name)}</span><span class="sub"></span></span></button><div class="rep"><button class="pm act" type="button" data-d="-1" aria-label="One less rep, ${esc(e.name)}">${MINUS}</button><span class="n"><b></b><small>reps</small></span><button class="pm plus act" type="button" data-d="1" aria-label="One more rep, ${esc(e.name)}">${PLUS}</button></div></li>`).join('');
 }
 function list(){
  const d=S.days[tk()];let c=0;
@@ -335,7 +405,7 @@ function hist(st){
 
 function trend(){
  const ks=Object.keys(S.days).sort();
- $('#trend').innerHTML=S.ex.map(e=>{
+ $('#trend').innerHTML=order(S.ex).map(e=>{
   const pts=ks.filter(k=>S.days[k].done[e.id]!=null).map(k=>+S.days[k].done[e.id]).filter(n=>n>0).slice(-24);
   const lo=Math.min(...pts),hi=Math.max(...pts),y=p=>hi===lo?15:26-(p-lo)/(hi-lo)*22,up=e.reps-e.start;
   const line=pts.length>1?`<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map((p,i)=>`${(i/(pts.length-1)*100).toFixed(1)},${y(p).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--hot2)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`:'<span class="tw">Shows after 2 workouts</span>';
@@ -351,7 +421,8 @@ function render(){
  document.body.classList.toggle('wait',!S.ready);
 }
 
-// Saving. Account: one write at a time per document, rapid taps folded together. Device: one small record.
+// Saving. Claude account: one write at a time per document. Google account: Firestore keeps its own
+// offline queue, so writes are sent without waiting. Phone: one small record, also kept as a copy when signed in.
 function save(p,data,ms){
  const q=Q[p]||(Q[p]={busy:false,next:null,t:0});
  q.next=JSON.parse(JSON.stringify(data));clearTimeout(q.t);q.t=setTimeout(()=>flush(p),ms);
@@ -369,15 +440,42 @@ async function flush(p,again){
  if(ok&&$('#note').dataset.err)note('');
  if(q.next)flush(p);
 }
-function saveLocal(){clearTimeout(lt);lt=0;try{localStorage.setItem(LS,JSON.stringify({v:1,ex:S.ex,goals:S.goals,days:S.days}))}catch(e){note('Couldn’t save on this device — storage may be full.',1)}}
+function saveLocal(){clearTimeout(lt);lt=0;try{localStorage.setItem(LS,JSON.stringify({v:2,uid:S.uid,ex:S.ex,goals:S.goals,days:S.days,pu:S.pu}))}catch(e){note('Couldn’t save on this device — storage may be full.',1)}}
 const queueLocal=()=>{clearTimeout(lt);lt=setTimeout(saveLocal,150)};
-const savePlan=()=>{if(S.mode==='db')save('plan',{ex:S.ex,goals:S.goals,v:1},500);else if(S.mode==='local')queueLocal()};
-const saveDay=(k,ms)=>{if(S.mode==='db')save('days/'+k,S.days[k],ms);else if(S.mode==='local')queueLocal()};
-const flushAll=()=>{for(const p in Q)flush(p);if(lt)saveLocal()};
+const planBody=()=>({ex:S.ex,goals:S.goals,u:S.pu,v:2});
+const cloudRef=p=>p==='plan'?FB.F.doc(FB.db,'users',S.uid):FB.F.doc(FB.db,'users',S.uid,'days',p.slice(5));
+const syncErr=()=>note('Couldn’t sync to your account — your changes are saved on this phone.',1);
+function cloudWrite(p){
+ if(!FB||!S.uid)return;
+ const data=p==='plan'?planBody():S.days[p.slice(5)];if(!data)return;
+ FB.F.setDoc(cloudRef(p),JSON.parse(JSON.stringify(data))).catch(syncErr);
+}
+function cloudSet(p,ms){clearTimeout(CT[p]);CT[p]=setTimeout(()=>{delete CT[p];cloudWrite(p)},ms)}
+function pushMany(paths){
+ if(!FB||!S.uid)return;
+ for(let i=0;i<paths.length;i+=400){
+  const b=FB.F.writeBatch(FB.db);
+  for(const p of paths.slice(i,i+400)){const data=p==='plan'?planBody():S.days[p.slice(5)];if(data)b.set(cloudRef(p),JSON.parse(JSON.stringify(data)))}
+  b.commit().catch(syncErr);
+ }
+}
+function savePlan(){
+ S.pu=Date.now();
+ if(S.mode==='db')save('plan',{ex:S.ex,goals:S.goals,v:1},500);
+ else if(S.mode==='cloud'){queueLocal();cloudSet('plan',500)}
+ else if(S.mode==='local')queueLocal();
+}
+function saveDay(k,ms){
+ if(S.days[k])S.days[k].u=Date.now();
+ if(S.mode==='db')save('days/'+k,S.days[k],ms);
+ else if(S.mode==='cloud'){queueLocal();cloudSet('days/'+k,ms)}
+ else if(S.mode==='local')queueLocal();
+}
+const flushAll=()=>{for(const p in Q)flush(p);for(const p in CT){clearTimeout(CT[p]);delete CT[p];cloudWrite(p)}if(lt)saveLocal()};
 
 function toggle(id){
  const e=S.ex.find(x=>x.id===id);if(!e||!S.ready)return;
- const k=tk(),o=S.days[k],d={date:k,done:{...(o?o.done:{})},complete:false},was=!!(o&&o.complete);
+ const k=tk(),o=S.days[k],d={date:k,done:{...(o?o.done:{})},complete:false,u:0},was=!!(o&&o.complete);
  if(d.done[id]!=null)delete d.done[id];else d.done[id]=e.reps;
  d.complete=S.ex.every(x=>d.done[x.id]!=null);
  S.days[k]=d;saveDay(k,0);render();
@@ -398,27 +496,32 @@ function goal(dl){
  savePlan();render();
 }
 
-const erow=e=>`<div class="er" data-id="${esc(e.id)}"><input class="en" id="n-${esc(e.id)}" aria-label="Exercise name" maxlength="40" placeholder="Exercise name" value="${esc(e.name)}"><input class="erp" id="r-${esc(e.id)}" aria-label="Reps" type="number" inputmode="numeric" min="1" max="999" value="${e.reps}"><button class="pm" type="button" aria-label="Remove ${esc(e.name||'exercise')}">${CROSS}</button><input class="eo" id="o-${esc(e.id)}" aria-label="Detail" maxlength="40" placeholder="Detail, like 25 lb or each arm" value="${esc(e.note)}"></div>`;
+const topts=e=>`<option value="auto">Auto · ${TYPES[detect(e.name)][0]}</option>`+Object.keys(TYPES).map(k=>`<option value="${k}"${e.type===k?' selected':''}>${TYPES[k][0]}</option>`).join('');
+const erow=e=>`<div class="er" data-id="${esc(e.id)}"><input class="en" id="n-${esc(e.id)}" aria-label="Exercise name" maxlength="40" placeholder="Exercise name" value="${esc(e.name)}"><input class="erp" id="r-${esc(e.id)}" aria-label="Reps" type="number" inputmode="numeric" min="1" max="999" value="${e.reps}"><button class="pm" type="button" aria-label="Remove ${esc(e.name||'exercise')}">${CROSS}</button><input class="eo" id="o-${esc(e.id)}" aria-label="Detail" maxlength="40" placeholder="Detail (e.g. 25 lb)" value="${esc(e.note)}"><select class="et" id="t-${esc(e.id)}" aria-label="Exercise type">${topts(e)}</select></div>`;
 function setDirty(d){dirty=d;$('#eb').hidden=!d}
-function buildEditor(){$('#ed').innerHTML=S.ex.map(erow).join('');setDirty(false)}
+function buildEditor(){$('#ed').innerHTML=order(S.ex).map(erow).join('');setDirty(false)}
 function saveEdit(){
  if(!S.ready)return;
  const ex=[...$('#ed').children].map(r=>{
-  const id=r.dataset.id,o=S.ex.find(x=>x.id===id),reps=clamp(parseInt(r.querySelector('.erp').value,10)||1,1,999);
-  return{id,name:r.querySelector('.en').value.trim(),note:r.querySelector('.eo').value.trim(),reps,start:o?o.start:reps};
+  const id=r.dataset.id,o=S.ex.find(x=>x.id===id),reps=clamp(parseInt(r.querySelector('.erp').value,10)||1,1,999),t=r.querySelector('.et').value;
+  return{id,name:r.querySelector('.en').value.trim(),note:r.querySelector('.eo').value.trim(),reps,start:o?o.start:reps,type:TYPES[t]?t:'auto'};
  }).filter(e=>e.name);
  if(!ex.length){toast('Keep at least one exercise');return}
  S.ex=ex;savePlan();
  const k=tk(),d=S.days[k];
  if(d){const c=ex.every(x=>d.done[x.id]!=null);if(c!==d.complete){S.days[k]={...d,complete:c};saveDay(k,0)}}
- buildList();buildEditor();render();toast('Exercises saved');
+ buildList();buildEditor();render();toast('Saved and put in the best order');
 }
 
 function backupUI(){
  $('#where').textContent=S.mode==='db'?'Your workouts are saved to your Claude account. Copy a backup to move them into the phone app.'
-  :S.mode==='local'?'Your workouts are saved on this device. Copy a backup now and then and keep it in Notes, so a new phone never costs you your streak.'
+  :S.mode==='cloud'?`Your workouts are saved to your Google account${S.email?' ('+S.email+')':''}. A backup is an extra copy you can keep in Notes.`
+  :S.mode==='local'?(cloudOn?'You’re not signed in, so your workouts are only saved on this phone.':'Your workouts are saved on this device. Copy a backup now and then and keep it in Notes, so a new phone never costs you your streak.')
   :'Saving is off in this view.';
- $('#rs').hidden=S.mode!=='local';
+ $('#rs').hidden=S.mode!=='local'&&S.mode!=='cloud';
+ $('#accw').hidden=!cloudOn;
+ $('#who').textContent=S.mode==='cloud'?`Signed in as ${S.email||'your Google account'}`:'Not signed in.';
+ $('#signin').hidden=S.mode==='cloud';$('#signout').hidden=S.mode!=='cloud';
 }
 
 function show(v){
@@ -441,17 +544,112 @@ function win(){
 }
 function hide(){const w=$('#win');if(w.hidden)return;w.hidden=true;w.querySelectorAll('.cf').forEach(c=>c.remove())}
 
+// ---------- Google account (Firebase) ----------
+const homeUrl=()=>location.origin+location.pathname.replace(/index\.html$/,'');
+const rnd=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+function gate(state,msg){
+ $('#gate').hidden=state==='off';
+ $('#gmsg').textContent=msg||'';
+ $('#gbtn').disabled=state==='busy';
+ $('#gbtn').textContent=state==='busy'?'Signing you in…':'Continue with Google';
+ $('#gskip').hidden=state!=='error';
+ $('#gnote').hidden=!Object.keys(S.days).length||!!S.mirrorUid;
+}
+// Google sends the person back to this page with a signed ID token. iPhone home screen apps can't finish
+// a sign-in popup, so this uses a full-page redirect and hands the token to Firebase.
+function google(){
+ const st={nonce:rnd(),state:rnd()};
+ try{localStorage.setItem(LS+'-oauth',JSON.stringify(st))}catch(e){}
+ const p=new URLSearchParams({client_id:CFG.googleClientId,redirect_uri:homeUrl(),response_type:'id_token',scope:'openid email profile',nonce:st.nonce,state:st.state,prompt:'select_account'});
+ location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p;
+}
+function takeHash(){
+ if(!/(^|[#&])(id_token|error)=/.test(location.hash))return null;
+ const q=new URLSearchParams(location.hash.slice(1));
+ history.replaceState(null,'',homeUrl());
+ let st={};try{st=JSON.parse(localStorage.getItem(LS+'-oauth')||'{}');localStorage.removeItem(LS+'-oauth')}catch(e){}
+ if(q.get('error'))return{err:q.get('error')==='access_denied'?'Sign-in was cancelled.':'Google said: '+q.get('error')};
+ const t=q.get('id_token');
+ if(!t||!st.state||q.get('state')!==st.state)return{err:'Sign-in didn’t finish. Try again.'};
+ try{const b=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');if(JSON.parse(atob(b)).nonce!==st.nonce)throw 0}catch(e){return{err:'Sign-in didn’t finish. Try again.'}}
+ return{token:t};
+}
+async function loadFB(){
+ const[A,Au,F]=await Promise.all([import(FBV+'firebase-app.js'),import(FBV+'firebase-auth.js'),import(FBV+'firebase-firestore.js')]);
+ const app=A.initializeApp(CFG.firebase);
+ const auth=Au.initializeAuth(app,{persistence:[Au.indexedDBLocalPersistence,Au.browserLocalPersistence]});
+ const db=F.initializeFirestore(app,{localCache:F.persistentLocalCache()});
+ return{Au,F,auth,db};
+}
+// Newest copy wins, item by item, so nothing done on this phone or another one gets lost.
+function merge(c){
+ const up=[];
+ if(Array.isArray(c.ex)&&(+c.u||0)>=(S.pu||0)){apply({ex:c.ex,goals:c.goals});S.pu=+c.u||0}else up.push('plan');
+ const cd=c.days||{};
+ for(const k in cd){const d=cd[k];if(!DAYKEY.test(k)||!d||!d.done||typeof d.done!=='object')continue;const l=S.days[k];if(!l||(+d.u||0)>(l.u||0))S.days[k]=cleanDay(k,d)}
+ for(const k in S.days){const d=cd[k];if(!d||(S.days[k].u||0)>(+d.u||0))up.push('days/'+k)}
+ return up;
+}
+async function enterCloud(u){
+ if(S.mirrorUid&&S.mirrorUid!==u.uid){S.ex=fresh();S.goals=[{from:'',goal:3}];S.days={};S.pu=0}
+ const firstTime=!S.mirrorUid;
+ S.uid=u.uid;S.email=u.email||'';S.mode='cloud';S.ready=true;S.mirrorUid=u.uid;
+ gate('off');buildList();render();backupUI();saveLocal();
+ const{F,db}=FB;
+ try{
+  const[ps,ds]=await Promise.all([F.getDoc(F.doc(db,'users',u.uid)),F.getDocs(F.collection(db,'users',u.uid,'days'))]);
+  const c={days:{}};if(ps.exists())Object.assign(c,ps.data());ds.forEach(s=>{c.days[s.id]=s.data()});
+  const up=merge(c);pushMany(up);
+  saveLocal();buildList();render();
+  if(firstTime&&up.length>1)toast('Your workouts are now saved to your account');
+ }catch(e){note('Can’t reach your account right now — showing what’s saved on this phone.',1)}
+}
+async function signOutNow(){
+ if(!FB)return;
+ if(!navigator.onLine){toast('Connect to the internet to sign out');return}
+ flushAll();
+ try{await Promise.race([FB.F.waitForPendingWrites(FB.db),new Promise((_,r)=>setTimeout(r,8000))])}catch(e){toast('Still saving — try again in a moment');return}
+ await FB.Au.signOut(FB.auth);
+ try{localStorage.removeItem(LS)}catch(e){}
+ location.reload();
+}
+function useLocal(){S.mode='local';S.ready=true;gate('off');buildList();render();backupUI()}
+
+async function startPhone(){
+ try{const v=JSON.parse(localStorage.getItem(LS)||'null');if(v){apply(v);S.mirrorUid=v.uid||null}}catch(e){}
+ try{navigator.storage.persist().catch(()=>{})}catch(e){}
+ let seen=false;try{seen=!!localStorage.getItem(LS+'-hint')}catch(e){}
+ if(!standalone&&!seen){$('#instt').textContent=ios?'Install it: tap Share, then Add to Home Screen.':'Install it from your browser menu: Add to Home screen or Install app.';$('#inst').hidden=false}
+ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+ buildList();render();
+ if(!cloudOn){S.mode='local';S.ready=true;render();backupUI();return}
+ const ret=takeHash();
+ gate(ret&&ret.token?'busy':'on',ret&&ret.err);
+ try{FB=await loadFB()}catch(e){gate('error','Couldn’t load sign-in — check your connection.');return}
+ let pending=!!(ret&&ret.token);
+ FB.Au.onAuthStateChanged(FB.auth,u=>{
+  if(u){if(S.uid!==u.uid)enterCloud(u)}
+  else if(!pending&&S.mode!=='local')gate($('#gmsg').textContent?'error':'on',$('#gmsg').textContent);
+ });
+ if(pending){
+  try{await FB.Au.signInWithCredential(FB.auth,FB.Au.GoogleAuthProvider.credential(ret.token))}
+  catch(e){gate('error','Google sign-in isn’t working yet ('+(e&&e.code||'error')+').')}
+  pending=false;
+ }
+}
+
 $('#list').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const id=b.closest('.ex').dataset.id;if(b.classList.contains('tick'))toggle(id);else bump(id,+b.dataset.d)});
 $('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('.tb');if(b)show(b.dataset.v)});
 $('#gm').addEventListener('click',()=>goal(-1));
 $('#gp').addEventListener('click',()=>goal(1));
 $('#ed').addEventListener('input',()=>setDirty(true));
+$('#ed').addEventListener('change',ev=>{setDirty(true);const r=ev.target.closest('.er');if(r&&ev.target.classList.contains('en'))r.querySelector('.et option[value=auto]').textContent='Auto · '+TYPES[detect(ev.target.value)][0]});
 $('#ed').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b){b.closest('.er').remove();setDirty(true)}});
-$('#add').addEventListener('click',()=>{$('#ed').insertAdjacentHTML('beforeend',erow({id:'x'+Date.now().toString(36),name:'',note:'',reps:10}));setDirty(true);$('#ed').lastElementChild.querySelector('.en').focus()});
+$('#add').addEventListener('click',()=>{$('#ed').insertAdjacentHTML('beforeend',erow({id:'x'+Date.now().toString(36),name:'',note:'',reps:10,type:'auto'}));setDirty(true);$('#ed').lastElementChild.querySelector('.en').focus()});
 $('#cx').addEventListener('click',buildEditor);
 $('#sv').addEventListener('click',saveEdit);
 $('#bk').addEventListener('click',async()=>{
- const txt=JSON.stringify({app:'workout-streak',v:1,ex:S.ex,goals:S.goals,days:S.days});
+ const txt=JSON.stringify({app:'workout-streak',v:2,ex:S.ex,goals:S.goals,days:S.days});
  try{await navigator.clipboard.writeText(txt);$('#bt').hidden=true;toast('Backup copied')}
  catch(e){const t=$('#bt');t.value=txt;t.hidden=false;t.focus();t.select();toast('Copy the text below')}
 });
@@ -459,28 +657,23 @@ $('#rs').addEventListener('click',()=>{const w=$('#rw');w.hidden=!w.hidden;if(!w
 $('#rgo').addEventListener('click',()=>{
  let v=null;try{v=JSON.parse($('#rt').value)}catch(e){}
  if(!v||!Array.isArray(v.ex)||!v.days||typeof v.days!=='object'){toast('That doesn’t look like a backup');return}
- apply(v);saveLocal();buildList();buildEditor();render();$('#rw').hidden=true;$('#rt').value='';toast('Backup restored');
+ apply(v);const now=Date.now();S.pu=now;for(const k in S.days)S.days[k].u=now;
+ saveLocal();if(S.mode==='cloud')pushMany(['plan',...Object.keys(S.days).map(k=>'days/'+k)]);
+ buildList();buildEditor();render();$('#rw').hidden=true;$('#rt').value='';toast('Backup restored');
 });
 $('#win').addEventListener('click',hide);
 $('#instx').addEventListener('click',()=>{$('#inst').hidden=true;try{localStorage.setItem(LS+'-hint','1')}catch(e){}});
+$('#gbtn').addEventListener('click',google);
+$('#signin').addEventListener('click',google);
+$('#gskip').addEventListener('click',useLocal);
+$('#signout').addEventListener('click',signOutNow);
 addEventListener('pagehide',flushAll);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushAll();else if(tk()!==shown){shown=tk();render()}});
 setInterval(()=>{if(tk()!==shown){shown=tk();render()}},30000);
 
-function startLocal(){
- try{const v=JSON.parse(localStorage.getItem(LS)||'null');if(v)apply(v)}catch(e){}
- S.mode='local';S.ready=true;
- try{navigator.storage.persist().catch(()=>{})}catch(e){}
- let seen=false;try{seen=!!localStorage.getItem(LS+'-hint')}catch(e){}
- if(!standalone&&!seen){$('#instt').textContent=ios?'Install it: tap Share, then Add to Home Screen.':'Install it from your browser menu: Add to Home screen or Install app.';$('#inst').hidden=false}
- if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
- buildList();render();backupUI();
-}
-
 async function boot(){
- buildList();render();
- if(!framed)return startLocal();
- note('Loading your progress…');
+ if(!framed)return startPhone();
+ buildList();render();note('Loading your progress…');
  timer=setTimeout(()=>{if(!S.ready)note('Can’t reach your saved progress yet — check your connection.',1)},10000);
  const off=m=>{clearTimeout(timer);S.ready=true;S.mode='off';note(m,1);render();backupUI()};
  try{
