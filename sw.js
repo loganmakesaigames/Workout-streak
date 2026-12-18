@@ -1,6 +1,6 @@
 // Offline support. App files: try the network first (so updates show up right away), fall back to the
 // saved copy when offline. Firebase library files never change for a given version, so they come from cache.
-const CACHE = 'streak-v2';
+const CACHE = 'streak-v3';
 const FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 const FIREBASE = 'https://www.gstatic.com/firebasejs/';
 

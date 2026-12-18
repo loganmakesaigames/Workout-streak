@@ -4,6 +4,10 @@ A black, phone-first workout tracker. Check off each exercise, and finishing all
 
 **Live app:** https://loganmakesaigames.github.io/Workout-streak/
 
+## The flame guy
+
+A buff cartoon flame lives at the top of the Today tab. He sleeps while your streak is at 0, cheers each exercise you check off, pumps a curl when you add a rep, jumps when the day is done, and does his own thing now and then. Tap him to poke him. His arms get a little thicker as your workout total grows.
+
 ## Install on iPhone
 
 1. Open the link above in **Safari**.
