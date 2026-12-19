@@ -1,9 +1,9 @@
 /* Exercise pictograms and their names. Each row has a stable icon ID. */
 const Moves = (() => {
-  const ink = '#171314',
-    orange = '#ff6527',
-    white = '#ffefce',
-    grey = '#818290';
+  const ink = '#111916',
+    orange = '#ff5717',
+    white = '#fcfcf6',
+    grey = '#82918b';
   function line(d, color, width) {
     return '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + width + '"/>';
   }
@@ -29,7 +29,7 @@ const Moves = (() => {
     );
   }
   function weight(x, y, angle = 0) {
-    return `<g transform="translate(${x} ${y}) rotate(${angle})" fill="#b7b8c5" stroke="${ink}" stroke-width="1.8"><rect x="-8" y="-2" width="16" height="4" rx="1"/><rect x="-8" y="-6" width="5" height="12" rx="2"/><rect x="3" y="-6" width="5" height="12" rx="2"/></g>`;
+    return `<g transform="translate(${x} ${y}) rotate(${angle})" fill="#a4afa9" stroke="${ink}" stroke-width="1.8"><rect x="-8" y="-2" width="16" height="4" rx="1"/><rect x="-8" y="-6" width="5" height="12" rx="2"/><rect x="3" y="-6" width="5" height="12" rx="2"/></g>`;
   }
   const squat =
     limb('M40 39L26 38L33 54H28', 6, grey) +

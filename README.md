@@ -12,7 +12,7 @@ Tap the picture beside a named exercise to choose any illustration without chang
 
 ## Your flame
 
-Tap the flame to see different reactions. Try adding a rep, checking off an exercise or starting a rest. The palette button changes the flame's colors. Sound starts off. The character, exercise sketches and app icons are drawn with SVG. The main character's expressions, gaze, arms, shoes and flame crest animate independently. The app respects the device's reduced motion setting.
+Tap the flame to start a sprint. Try adding a rep, checking off an exercise or starting a rest. The runner earns a stripe on the shorts at 1, 10 and 25 completed workouts. The sliders button changes the flame's colors. Sound starts off. The character, exercise sketches and app icons are drawn with SVG. The main character's eyes, arms, legs, shoes and flame crest animate independently. The app respects the device's reduced motion setting.
 
 ## Run or update
 
@@ -34,4 +34,4 @@ Each day you finish the routine adds one to your streak. After the first week, r
 - app.js handles the workout, timer, history, preferences and data.
 - manifest.webmanifest, sw.js and icon files make up the installable web app.
 - The supplied config.js has sign-in disabled. Google and Firebase integration remains optional. No hosted service is required for local tracking.
-- Bundled fonts are DM Sans and Barlow Condensed, licensed under the SIL Open Font License. Interface icons use Lucide. License files are included.
+- Bundled fonts are DM Sans and Anton, licensed under the SIL Open Font License. Interface icons use Lucide. License files are included.

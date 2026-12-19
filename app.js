@@ -16,8 +16,8 @@
   const mon = (d) => add(d, -((d.getDay() + 6) % 7));
   const tk = () => key(new Date());
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const pick = (a) => a[Math.floor(Math.random() * a.length)];
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+  let reduce = motionPreference.matches;
   const CROSS = '<svg class="icon x" aria-hidden="true"><use href="#i-x"/></svg>';
   const TITLES = { today: 'Today', prog: 'Progress', set: 'Settings' };
   const LS = 'workout-streak-v1',
@@ -288,7 +288,7 @@
     if (!prefs.sound) return;
     primeSound();
     if (!audioCtx) return;
-    const notes = { check: [523, 659], rep: [494], done: [523, 659, 784, 1047], alarm: [784, 1047, 784] };
+    const notes = { check: [740], rep: [440], done: [554, 830], alarm: [784, 1047, 784] };
     notes[type].forEach((hz, i) => {
       const a = audioCtx,
         t = a.currentTime + i * 0.105,
@@ -297,8 +297,8 @@
       o.type = 'sine';
       o.frequency.value = hz;
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.09, t + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+      g.gain.linearRampToValueAtTime(0.09, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (type === 'rep' ? 0.08 : 0.22));
       o.connect(g);
       g.connect(a.destination);
       o.start(t);
@@ -323,160 +323,166 @@
     content = $('#content');
   G.innerHTML = Flame.drawing();
   $('#gate-flame').innerHTML = Flame.drawing();
-  // Animate the path of the flame and rotate the joints around their pivots.
+  // A stride lasts a full left-right cycle. Angles are absolute, so a shin can
+  // fold back independently and the sole can level out before ground contact.
   const toon = G.querySelector('.toon');
-  const findPart = (s) => toon.querySelector('.' + s);
-  const crown = findPart('crown'),
-    lick = findPart('lick'),
-    head = findPart('head'),
-    eyes = findPart('eyes'),
-    brows = findPart('brows'),
-    shadow = findPart('shadow'),
-    tails = findPart('band-tails');
-  const shoes = [findPart('left-shoe'), findPart('right-shoe')];
-  const joints = Array.from(toon.querySelectorAll('.upper'), (g) => [g, g.querySelector('.lower')]);
-  const setT = (node, t) => node.setAttribute('transform', t);
-  const rot = (angle, x, y) => 'rotate(' + angle.toFixed(2) + ' ' + x + ' ' + y + ')';
-  const move = (x, y) => 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ')';
-  let visible = true;
+  const part = (name) => toon.querySelector('.' + name);
+  const [body, head, crest, ties, eyes, sparks, forward, back, wind] = [
+    'stride',
+    'head',
+    'plume',
+    'ties',
+    'eyes',
+    'embers',
+    'drive',
+    'swing',
+    'wind',
+  ].map(part);
+  const legs = ['near-leg', 'far-leg'].map((name) => {
+    const thigh = part(name);
+    return [thigh, thigh.querySelector('.calf'), thigh.querySelector('.shoe')];
+  });
+  // thigh, shin, foot angle (degrees)
+  const frames = [
+    [-10, 103, 2],
+    [15, 69, -9],
+    [56, 86, 2],
+    [105, 118, 36],
+    [142, 184, 61],
+    [89, 222, 83],
+    [37, 185, 64],
+    [-4, 143, 23],
+  ];
+  function placeLeg(nodes, phase) {
+    const [thigh, calf, shoe] = nodes;
+    const i = Math.floor(phase);
+    const start = frames[i % 8],
+      end = frames[(i + 1) % 8];
+    const [a, b, c] = start.map((angle, j) => angle + (end[j] - angle) * (phase - i));
+    thigh.setAttribute('transform', 'translate(116 172) rotate(' + a + ')');
+    calf.setAttribute('transform', 'translate(49 0) rotate(' + (b - a) + ')');
+    shoe.setAttribute('transform', 'translate(48 0) rotate(' + (c - b) + ')');
+  }
+  let visible = true,
+    stepping = false,
+    previous = 0,
+    blinkAt = 2400,
+    playAt = 0,
+    duration = 1,
+    moodT = 0,
+    shownS = null;
   new IntersectionObserver((entries) => {
     visible = entries[0].isIntersecting;
   }).observe(toon);
-  let armRise = 0,
-    resting = 0,
-    lookX = 0,
-    lookY = 0,
-    tx = 0,
-    ty = 0,
-    playAt = 0,
-    previous = 0,
-    blinkAt = 2200;
+  const rotate = (angle, x, y) => 'rotate(' + angle.toFixed(2) + ' ' + x + ' ' + y + ')';
+  const move = (x, y) => 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ')';
+  let frame;
   function animateFlame(now) {
-    requestAnimationFrame(animateFlame);
-    if (!visible || document.hidden || $('#v-today').hidden || modal.open || now - previous < 30) return;
+    frame = requestAnimationFrame(animateFlame);
+    if (!visible || document.hidden || modal.open || $('#v-today').hidden || now - previous < 25) return;
     previous = now;
-    const sin = Math.sin,
+    const { sin, cos, PI } = Math,
       t = now / 1000,
       pose = toon.dataset.pose;
-    const age = Math.max(0, (now - playAt) / 1000);
-    const beat = sin(3.5 * t),
-      sway = sin(t * 2.15);
-    if (now > blinkAt + 154) blinkAt = now + 2300 + Math.random() * 3800;
-    const blink = clamp(1 - Math.abs(now - blinkAt - 77) / 77, 0, 0.96);
-    armRise += ((pose === 'cheer' ? 1 : 0) - armRise) * 0.32;
-    resting += ((pose === 'rest' ? 1 : 0) - resting) * 0.23;
-    lookX += (tx - lookX) * 0.18;
-    lookY += (ty - lookY) * 0.18;
-    const jump = pose === 'cheer' && age < 0.8 ? Math.max(0, sin(age * 3.927)) * 16 : 0;
-    const bob = 2.8 * beat - jump + 6 * resting;
-    crown.setAttribute('d', Flame.crown(6.4 * sin(5 * t) + 3 * sway, 3 * sin(t * 7.1) + 1.9 * beat));
-    setT(lick, rot(7 * sin(5 * t), 144, 95));
-    setT(head, move(sway * 1.7, bob) + rot(sway * 1.4 + lookX * 0.54 + resting * 5, 140, 161));
-    setT(tails, rot(6 * sin(t * 6), 79, 103));
-    setT(eyes, move(lookX, lookY + 145 * blink) + 'scale(1 ' + (1 - blink) + ')');
-    setT(brows, move(lookX * 0.55, -2 * beat + lookY));
-    shadow.setAttribute('rx', 92 - jump * 1.1);
-    for (let i = 0; i < 2; i++) {
-      const [upper, lower] = joints[i];
-      const curl = pose === 'lift' && !i ? -8 - 12 * Math.cos(age * 8) : 0;
-      const wave = pose === 'wave' && i;
-      const lift = armRise * 36 + (wave ? 30 : 0);
-      setT(upper, rot(2.8 * sin(t * 3.5 + i * 0.55) + lift, 88, 161));
-      setT(
-        lower,
-        rot(4 * sin(3.5 * t + i * 0.4) - lift * 0.94 + curl + (wave ? sin(age * 17) * 16 : 0), 40, 158),
-      );
-      setT(shoes[i], move(0, 7 - jump) + rot((i ? -1.55 : 0.9) * jump, 108, 187));
+    const p = clamp((now - playAt) / duration, 0, 1);
+    const resting = pose === 'rest',
+      run = pose === 'sprint' || pose === 'cheer';
+    const ramp = Math.min(1, 10 * p, 10 * (1 - p));
+    const power = run ? ramp * ramp * (3 - 2 * ramp) : 0;
+    const drive = pose === 'lift' ? sin(p * PI) ** 2 : 0;
+    // Start and finish on the same pose, letting the runner lean in first.
+    const cycle = run ? clamp((p - 0.06) / 0.88, 0, 1) * (pose === 'cheer' ? 2 : 3) : 0;
+    const kick = (power * (1 - cos(cycle * PI * 2))) / 2;
+    // Reserve room for full extension. Hips are lowest at mid-stance.
+    const scale = 1 - power * 0.145;
+    const drop = power * (12 + 3 * cos(cycle * PI * 4));
+    const breath = sin(t * (resting ? 2.5 : 3.7));
+    const bob = (resting ? 4 : 2) * breath - drop - drive * 7;
+    body.setAttribute(
+      'transform',
+      move(2 * sin(t * 2.1) + power * 9, bob) +
+        rotate(-drive * 5, 140, 155) +
+        'translate(148 100) scale(' +
+        scale +
+        ') translate(-148 -100)',
+    );
+    head.setAttribute(
+      'transform',
+      rotate(1.4 * breath + drive * 5 + (resting ? 6 : 0) - 3 * power, 157, 128),
+    );
+    crest.setAttribute('transform', rotate(2.3 * sin(t * 6.5) + 1.8 * sin(t * 4) + 6 * power, 164, 84));
+    ties.setAttribute('transform', rotate(4 * sin(t * 9) + power * 6 * sin(t * 19), 107, 90));
+    sparks.setAttribute('transform', move(5 * sin(t * 4) + power * 3, 3 * sin(t * 6) + bob + power * 16));
+    wind.setAttribute('transform', move(-power * 22 - 4 * breath, bob));
+    if (now > blinkAt + 160) blinkAt = now + 2900 + Math.random() * 3300;
+    const blink = clamp(1 - Math.abs(now - blinkAt - 80) / 80, 0, 0.94);
+    eyes.setAttribute('transform', move(0, 105 * blink) + 'scale(1 ' + (1 - blink) + ')');
+    forward.setAttribute('transform', rotate(139 * kick + breath * 2 - 18 * drive, 166, 135));
+    back.setAttribute('transform', rotate(12 - 154 * kick - breath * 2 - 7 * drive, 120, 130));
+    if (run || stepping) {
+      placeLeg(legs[0], cycle * 8);
+      placeLeg(legs[1], cycle * 8 + 4);
+      stepping = run;
     }
   }
-  if (!reduce) {
-    requestAnimationFrame(animateFlame);
-    $('#poke').addEventListener('pointermove', (ev) => {
-      const b = $('#poke').getBoundingClientRect();
-      tx = ((ev.clientX - b.left) / b.width - 0.5) * 8;
-      ty = ((ev.clientY - b.top) / b.height - 0.5) * 6;
-    });
-    $('#poke').addEventListener('pointerleave', () => {
-      tx = 0;
-      ty = 0;
-    });
+  function syncMotion() {
+    cancelAnimationFrame(frame);
+    reduce = motionPreference.matches;
+    if (!reduce) frame = requestAnimationFrame(animateFlame);
+    else {
+      for (const node of [body, head, crest, ties, eyes, sparks, forward, wind])
+        node.removeAttribute('transform');
+      back.setAttribute('transform', rotate(12, 120, 130));
+      placeLeg(legs[0], 0);
+      placeLeg(legs[1], 4);
+    }
   }
-  function poseChange(name) {
-    playAt = performance.now();
-    toon.dataset.pose = name || '';
-  }
+  motionPreference.addEventListener('change', syncMotion);
+  syncMotion();
   function idleFlame() {
-    poseChange(clock ? 'rest' : '');
+    toon.dataset.pose = clock ? 'rest' : '';
   }
-
-  let lastAct = Date.now(),
-    moodT = 0,
-    shownS = null;
   function setNum(s) {
+    if (s === shownS) return;
     const el = $('#num');
-    if (s !== shownS) {
-      el.textContent = s;
-      el.classList.toggle('pop', shownS !== null);
-      shownS = s;
-    }
+    el.textContent = s;
+    el.dataset.digits = String(s).length;
+    if (shownS !== null && !reduce)
+      el.animate(
+        [
+          { opacity: 0.5, translate: '0 6px' },
+          { opacity: 1, translate: '0' },
+        ],
+        240,
+      );
+    shownS = s;
   }
-  function react(action, line = '', ms = 1550) {
+  function react(action, ms = 1250) {
     clearTimeout(moodT);
-    lastAct = Date.now();
-    poseChange(action);
-    const b = $('#say');
-    b.hidden = !line;
-    b.textContent = line;
+    playAt = performance.now();
+    duration = ms;
+    toon.dataset.pose = action;
     moodT = setTimeout(() => {
       idleFlame();
       moodT = 0;
-      b.hidden = true;
     }, ms);
   }
-  const pokes = [
-    ['wave', 'Hey!'],
-    ['cheer', 'Air five!'],
-    ['rest', 'Breathing break.'],
-    ['lift', 'My turn!'],
-  ];
-  let pokeIndex = 0;
   function poke() {
-    const [action, line] = pokes[pokeIndex++ % pokes.length];
-    react(action, line, 1950);
+    react('sprint', 1750);
     chime('rep');
   }
-  setInterval(() => {
-    if (
-      document.hidden ||
-      reduce ||
-      !S.ready ||
-      modal.open ||
-      $('#v-today').hidden ||
-      Date.now() - lastAct < 24000
-    )
-      return;
-    if (visible && !clock) react(pick(['wave', 'cheer', 'lift']), '', 1800);
-  }, 26000);
+
   function dayName(k) {
     return parse(k).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   }
+  const stripes = [1, 10, 25];
   function hero(st) {
     setNum(st.s);
-    const growth = Math.min(1, st.total / 30);
-    if (toon.dataset.growth !== String(growth)) {
-      toon.dataset.growth = growth;
-      for (const muscle of toon.querySelectorAll('.bicep')) {
-        muscle.setAttribute(
-          'd',
-          'M90 149Q67 ' +
-            (127 - growth * 13) +
-            ' 51 146L35 144Q17 163 39 174Q57 ' +
-            (185 + growth * 4) +
-            ' 85 172',
-        );
-      }
-    }
-    $('#meta').textContent = 'Best: ' + st.best + ' ' + (st.best === 1 ? 'day' : 'days');
+    // Derive stripes from history so they travel with an existing backup.
+    stripes.forEach((goal, i) =>
+      document.body.style.setProperty('--stripe-' + (i + 1), st.total >= goal ? 1 : 0),
+    );
+    $('#meta').textContent = 'Best ' + st.best + ' ' + (st.best === 1 ? 'day' : 'days');
     $('#wk').innerHTML = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
       .map((name, j) => {
         const date = add(st.cur, j),
@@ -552,7 +558,7 @@
     $('#start').classList.toggle('finished', finished);
     $('#start').innerHTML = finished
       ? icon('circle-check') + 'View workout summary'
-      : icon('play') + (c ? 'Continue workout' : 'Start workout');
+      : (c ? 'Continue workout' : 'Start workout') + icon('arrow');
   }
   function medals(st) {
     const tests = [
@@ -578,28 +584,7 @@
       )
       .join('');
   }
-  function layout() {
-    const r = $('.routine'),
-      side = $('.side');
-    if (!r.clientHeight) return;
-    const base = matchMedia('(max-height:830px)').matches ? 616 : 672;
-    side.style.setProperty('--sideH', clamp(r.offsetHeight, base - 20, base + 60) + 'px');
-  }
-  new ResizeObserver(layout).observe($('.routine'));
-
   const rowOf = (id) => [...$('#list').children].find((li) => li.dataset.id === id);
-  function sparks(li) {
-    if (reduce || !li) return;
-    const box = li.querySelector('.box');
-    for (let j = 0; j < 8; j++) {
-      const s = document.createElement('i');
-      s.className = 'spark';
-      s.style.setProperty('--a', j * 45 + Math.random() * 20 + 'deg');
-      if (j % 2) s.style.background = '#ffd08a';
-      box.append(s);
-      setTimeout(() => s.remove(), 600);
-    }
-  }
   function floater(li, dl) {
     if (!li) return;
     const b = li.querySelector('.n b');
@@ -668,7 +653,6 @@
     hist(st);
     trend();
     medals(st);
-    layout();
     $('#s1').textContent = st.s;
     $('#s2').textContent = st.best;
     $('#s3').textContent = st.total;
@@ -1164,7 +1148,6 @@
     document.title = TITLES[v] + ' — Streak';
     if (v === 'set' && !dirty) buildEditor();
     window.scrollTo(0, 0);
-    layout();
   }
 
   // ---------- Google account (Firebase) ----------
@@ -1477,25 +1460,18 @@
   };
   function win() {
     const st = stats(),
-      goalHit = st.week >= st.goal;
+      goalHit = st.week >= st.goal,
+      stripe = stripes.indexOf(st.total);
     chime('done');
     openPanel(
       'win',
       'Workout complete',
       `<div class="center congrats"><span class="buddy">${Flame.drawing('cheer')}</span><h3 class="streak-line"><span style="color:var(--warm)">${st.s}</span> day streak</h3>
  <p class="fine">${S.ex.length} exercise${S.ex.length === 1 ? '' : 's'} · ${S.ex.reduce((sum, e) => sum + Number(S.days[st.t].done[e.id]), 0)} reps</p>
- <h3>${goalHit ? 'Weekly goal reached!' : st.week + ' of ' + st.goal + ' workouts this week'}</h3></div>
+ <h3>${goalHit ? 'Weekly goal reached' : st.week + ' of ' + st.goal + ' workouts this week'}</h3>
+ ${stripe >= 0 ? '<p class="fine">' + ['First', 'Second', 'Third'][stripe] + ' stripe earned · ' + st.total + ' workout' + (st.total === 1 ? '' : 's') + '</p>' : ''}</div>
  <button class="primary" data-action="close">Done</button>`,
     );
-    if (!reduce) {
-      const root = $('.congrats');
-      for (let j = 0; j < 30; j++) {
-        const piece = document.createElement('i');
-        piece.className = 'cf';
-        piece.style.cssText = `left:${Math.random() * 100}%;background:${pick(['#ff7b35', '#ffca61', '#fff3e7', '#ff4f1c'])};animation-delay:${Math.random() * 0.65}s`;
-        root.append(piece);
-      }
-    }
   }
   function toggle(id) {
     const e = S.ex.find((x) => x.id === id);
@@ -1516,16 +1492,15 @@
     saveDay(k, 0);
     render();
     if (on) {
-      sparks(rowOf(id));
       if (d.complete) {
         if (clock) resetClock();
-        react('cheer', '', 2600);
+        react('cheer');
         win();
       } else {
-        react('cheer', doneToday() === 1 ? 'First one down!' : S.ex.length - doneToday() + ' to go!');
+        react('cheer');
         chime('check');
       }
-    } else react('', '', 200);
+    } else react('', 200);
   }
   function bump(id, dl) {
     const e = S.ex.find((x) => x.id === id);
@@ -1546,7 +1521,7 @@
       refreshReps(content, e);
       floater(content, dl);
     }
-    react('lift', '', 1250);
+    react('lift', 540);
     chime('rep');
   }
 
@@ -1600,7 +1575,7 @@
       else if (view === 'timer') timerPanel('Rest complete');
       else if (!modal.open) {
         toast('Rest complete');
-        react('lift', 'Ready?', 1800);
+        react('lift', 680);
       }
     }
     const label = clock ? (clock.end ? '' : 'Ⅱ ') + timeText(n) : 'Rest timer';
@@ -1669,7 +1644,7 @@
       return;
     }
     focused = e.id;
-    react('lift', '', 1250);
+    react('lift', 540);
     openPanel(
       'focus',
       `Exercise ${doneToday() + 1} of ${S.ex.length}`,
@@ -1918,7 +1893,6 @@
         if (modal.open) closePanel();
         render();
       }
-      lastAct = Date.now();
       paintClock();
     }
   });

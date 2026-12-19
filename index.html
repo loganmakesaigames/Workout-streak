@@ -4,14 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Streak — Workout tracker</title>
-    <meta name="theme-color" content="#0f1012" />
+    <meta name="theme-color" content="#ffffff" />
     <!--pwa-->
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icon-192.png" />
     <link rel="apple-touch-icon" href="icon-180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Streak" />
     <script src="config.js"></script>
     <!--/pwa-->
@@ -20,17 +20,18 @@
   <body class="wait">
     <svg width="0" height="0" aria-hidden="true" style="position: absolute">
       <defs>
-        <linearGradient id="fire" x1="0" y1="1" x2=".6" y2="0">
-          <stop stop-color="#ff862e" />
-          <stop offset=".65" stop-color="#ff571b" />
-          <stop offset="1" stop-color="#ff4215" />
-        </linearGradient>
-        <symbol id="i-mark" viewBox="0 0 36 42">
+        <symbol id="i-mark" viewBox="0 0 41 42">
           <path
-            fill="url(#fire)"
+            fill="currentColor"
             stroke="none"
-            d="M17.2 0C19 9 8 14 7.5 22c-1.6-1.4-2.7-4-2.7-6.4C-3.6 25 .1 38.1 13.2 41.4 7.7 35.2 12.1 29 19 22.7c-.8 5.6 6.7 8.5 2.9 18.2C39.9 35 38.5 18.6 29.6 10.7c.4 3.6-.8 6.4-2.7 8.1C28.4 11.8 24.6 4.8 17.2 0Z"
+            d="M2 32C0 25 4 19 13 13L8 23L29 1L24 15L39 7L30 31Q26 41 14 41H10L26 22L3 37Z"
           />
+        </symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M2 12H21M13 4L21 12L13 20" /></symbol>
+        <symbol id="i-tune" viewBox="0 0 24 24">
+          <path d="M3 7H6M11 7H21M3 17H13M18 17H21" />
+          <circle cx="8.5" cy="7" r="2.5" />
+          <circle cx="15.5" cy="17" r="2.5" />
         </symbol>
         <symbol id="i-palette" viewBox="0 0 24 24">
           <path d="M12 22a10 10 0 1 1 10-10c0 7-6 3-8.3 5.1-1.8 1.7 2.6 4.9-1.7 4.9Z" />
@@ -320,36 +321,61 @@
       <p id="note" role="status"></p>
       <section id="v-today" class="dashboard" aria-labelledby="workout-title">
         <aside class="side">
-          <div class="hero card" id="hero">
-            <div class="stage">
-              <div class="scene" aria-hidden="true">
-                <svg class="star-pop" viewBox="0 0 24 30">
-                  <path d="M12 0Q13 13 24 15Q13 16 12 30Q10 16 0 15Q10 13 12 0" /></svg
-                ><svg class="star-pop" viewBox="0 0 24 30">
-                  <path d="M12 0Q13 13 24 15Q13 16 12 30Q10 16 0 15Q10 13 12 0" /></svg
-                ><svg class="star-pop" viewBox="0 0 24 30">
-                  <path d="M12 0Q13 13 24 15Q13 16 12 30Q10 16 0 15Q10 13 12 0" /></svg
-                ><svg class="star-pop" viewBox="0 0 24 30">
-                  <path d="M12 0Q13 13 24 15Q13 16 12 30Q10 16 0 15Q10 13 12 0" />
-                </svg>
-              </div>
-              <button id="paint" class="round" title="Customize your flame" aria-label="Customize your flame">
-                <svg class="icon palette" aria-hidden="true"><use href="#i-palette" /></svg>
-              </button>
-              <button type="button" id="poke" aria-label="Tap your flame buddy">
-                <span id="guy" class="guy"></span>
-              </button>
-            </div>
+          <div class="hero" id="hero">
+            <svg class="lanes" viewBox="0 0 500 240" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <pattern
+                  id="dots"
+                  width="5"
+                  height="5"
+                  patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(20)"
+                >
+                  <circle cx="2" cy="2" r="1.1" fill="#01261d" />
+                </pattern>
+                <linearGradient id="fade">
+                  <stop stop-color="white" stop-opacity="0" />
+                  <stop stop-color="white" offset=".83" />
+                </linearGradient>
+                <mask id="screen"><rect width="500" height="240" fill="url(#fade)" /></mask>
+              </defs>
+              <g mask="url(#screen)">
+                <path d="M-40 256Q371 170 399-42L540-40V240Z" fill="#007447" />
+                <path d="M-40 263Q404 164 480-40L530-50V240Z" fill="#00884e" />
+                <path d="M180 280Q480 169 545 31V260Z" fill="#005537" />
+                <path
+                  d="M35 215Q310 170 367-16M-40 256Q371 170 399-42M-40 263Q404 164 480-40M180 280Q480 169 545 31M305 270Q484 193 536 112M396 274Q494 218 541 173"
+                  fill="none"
+                  stroke="#80df8e"
+                  stroke-width="1.4"
+                  opacity=".68"
+                />
+                <path
+                  d="M-5 219Q302 161 344-7H370Q290 182-5 219ZM102 256Q409 176 515 1V23Q421 177 102 256Z"
+                  fill="#bbfa38"
+                />
+                <path
+                  d="M-2 215Q314 148 323-15H0ZM115 250Q454 174 540-16V240Z"
+                  fill="url(#dots)"
+                  opacity=".55"
+                />
+              </g>
+            </svg>
             <div class="streak-data">
               <h2 class="streak-line"><span id="num">0</span> Day streak</h2>
-              <span id="say" aria-live="polite" hidden></span>
               <div class="best">
-                <svg class="icon trophy" aria-hidden="true"><use href="#i-trophy" /></svg
-                ><span id="meta">Best 0 days</span>
+                <svg class="icon trophy" aria-hidden="true"><use href="#i-trophy" /></svg>
+                <span id="meta">Best 0 days</span>
               </div>
             </div>
+            <button type="button" id="poke" aria-label="Animate the flame sprinter">
+              <span id="guy" class="guy"></span>
+            </button>
+            <button id="paint" title="Customize your flame" aria-label="Customize your flame">
+              <svg class="icon" aria-hidden="true"><use href="#i-tune" /></svg>
+            </button>
           </div>
-          <div class="week card">
+          <div class="week">
             <div class="spread">
               <h2>Weekly goal</h2>
               <button id="weekly" title="Edit weekly goal">
@@ -366,7 +392,7 @@
               <div class="eyebrow" id="date"></div>
               <h1 id="workout-title">Today’s workout</h1>
             </div>
-            <button id="edit" class="pill">
+            <button id="edit" class="edit">
               <svg class="icon pencil" aria-hidden="true"><use href="#i-pencil" /></svg>Edit
             </button>
           </div>
@@ -375,9 +401,11 @@
             <span id="cnt" role="status"></span>
           </div>
           <ul id="list"></ul>
-          <button id="start" class="primary act">
-            <svg class="icon play" aria-hidden="true"><use href="#i-play" /></svg>Start workout
-          </button>
+          <div class="launch">
+            <button id="start" class="primary act">
+              Start workout<svg class="icon arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
+            </button>
+          </div>
         </div>
       </section>
       <section id="v-prog" hidden aria-labelledby="progress-title">
