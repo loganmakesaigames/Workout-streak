@@ -4,6 +4,12 @@
 
 A mobile workout tracker. Tap the name or the circle to log an exercise, or choose **Start workout** for one exercise at a time. The timer counts down between exercises. Change the interval in **Settings** or turn it off. You can pause, extend or skip a break. The timer keeps its deadline across reloads, but background tabs and locked phones can delay alerts.
 
+## Exercise library
+
+Tap **Edit → Browse library** to search 207 illustrated exercises in 11 categories. Tap a tile to add it, then **Save changes**. You can also type a name with **Add exercise**. The preview updates as you type. Clear typos are corrected when you leave the name field. Tap **Undo** beside a correction or **Undo spelling** right after saving. Uncertain matches are suggestions.
+
+Tap the picture beside a named exercise to choose any illustration without changing its name or rep history. Choose **Match automatically** to return to name matching. The library works offline and the pictures you pick are saved with your routine.
+
 ## Your flame
 
 Tap the flame to see different reactions. Try adding a rep, checking off an exercise or starting a rest. The palette button changes the flame's colors. Sound starts off. The character, exercise sketches and app icons are drawn with SVG. The main character's expressions, gaze, arms, shoes and flame crest animate independently. The app respects the device's reduced motion setting.
@@ -23,7 +29,8 @@ Each day you finish the routine adds one to your streak. After the first week, r
 
 - index.html and styles.css contain the layout and appearance.
 - flame.js contains the original vector artwork and color palettes. The motion controller is in app.js.
-- moves.js contains the exercise illustrations.
+- moves.js contains the exercise illustrations, categories and aliases.
+- catalog.js indexes the library and handles search and spelling corrections.
 - app.js handles the workout, timer, history, preferences and data.
 - manifest.webmanifest, sw.js and icon files make up the installable web app.
 - The supplied config.js has sign-in disabled. Google and Firebase integration remains optional. No hosted service is required for local tracking.

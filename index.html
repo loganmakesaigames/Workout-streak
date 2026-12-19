@@ -508,10 +508,12 @@
                 <svg class="icon plus" aria-hidden="true"><use href="#i-plus" /></svg>Add exercise
               </button>
             </div>
-            <p class="fine">
-              Edit names, reps and notes. Your routine sorts by exercise type. Pick a type to override
-              automatic sorting.
-            </p>
+            <p class="fine">Type an exercise or browse the library. Tap a picture to change it.</p>
+            <button type="button" id="browse" class="act">
+              <span id="browse-sample" aria-hidden="true"></span>
+              <span>Browse library<small id="browse-count"></small></span>
+              <svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg>
+            </button>
             <div id="ed"></div>
             <div class="row" id="eb" hidden>
               <button class="btn grow" id="cx">Cancel</button
@@ -543,6 +545,7 @@
     </div>
     <div id="toast" role="status" hidden></div>
     <script src="moves.js"></script>
+    <script src="catalog.js"></script>
     <script src="flame.js"></script>
     <script src="app.js"></script>
   </body>

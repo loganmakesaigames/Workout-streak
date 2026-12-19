@@ -85,6 +85,8 @@
     ],
   ];
   const detect = (n) => {
+    const match = Catalog.match(n).item;
+    if (match) return match.type;
     const s = String(n).toLowerCase();
     for (const [t, r] of RULES) if (r.test(s)) return t;
     return 'other';
@@ -177,6 +179,7 @@
         .map((e) => ({
           id: String(e.id).slice(0, 40),
           name: String(e.name).slice(0, 40),
+          art: Moves.has(e.art) ? e.art : '',
           note: String(e.note || '').slice(0, 40),
           reps: clamp(Math.round(+e.reps) || 1, 1, 999),
           start: clamp(Math.round(+e.start) || Math.round(+e.reps) || 1, 1, 999),
@@ -488,21 +491,29 @@
     $('#gm').disabled = st.goal === 1;
     $('#gp').disabled = st.goal === 7;
   }
-  const movements = [
-    [/\bgoblet squats?\b/i, 'squat', 'Legs'],
-    [/^push[- ]?ups?$/i, 'push', 'Chest'],
-    [/^(?:dumbbell )?(?:shoulder|overhead) press(?:es)?$/i, 'press', 'Shoulders'],
-    [/^(?:dumbbell )?(?:biceps? |hammer )?curls?$/i, 'curl', 'Biceps'],
-    [/^(?:sit[- ]?ups?|crunches)$/i, 'sit', 'Core'],
-    [/^(run|running|jog|jogging)$/i, 'run', 'Cardio'],
-  ];
-  const movement = (e) => movements.find(([rule]) => rule.test(e.name));
+  function illustrate(e) {
+    const override = Moves.has(e.art) ? e.art : '';
+    const key = override || Catalog.match(e.name).item?.id;
+    const fallback = {
+      legs: 'air',
+      power: 'jumpSquat',
+      shoulders: 'press',
+      pull: 'row',
+      push: 'push',
+      iso: 'curl',
+      cardio: 'run',
+      core: 'plank',
+    };
+    return Moves(key || fallback[typeOf(e)]);
+  }
   function picture(e) {
-    const move = movement(e);
-    return '<span class="pic">' + (move ? Moves(move[1]) : icon('dumbbell')) + '</span>';
+    return '<span class="pic">' + illustrate(e) + '</span>';
   }
   function details(e) {
-    const label = e.type && e.type !== 'auto' ? TYPES[typeOf(e)][0] : movement(e)?.[2] || TYPES[typeOf(e)][0];
+    const label =
+      e.type && e.type !== 'auto'
+        ? TYPES[typeOf(e)][0]
+        : Catalog.match(e.name).item?.label || TYPES[typeOf(e)][0];
     return [label, e.note].filter(Boolean).map(esc).join(' · ');
   }
   function repControl(e) {
@@ -790,8 +801,262 @@
     Object.keys(TYPES)
       .map((k) => `<option value="${k}"${e.type === k ? ' selected' : ''}>${TYPES[k][0]}</option>`)
       .join('');
-  const erow = (e) =>
-    `<div class="er" data-id="${esc(e.id)}"><input class="en" id="n-${esc(e.id)}" aria-label="Exercise name" maxlength="40" placeholder="Exercise name" value="${esc(e.name)}"><input class="erp" id="r-${esc(e.id)}" aria-label="Reps" type="number" inputmode="numeric" min="1" max="999" value="${e.reps}"><button class="pm" type="button" aria-label="Remove ${esc(e.name || 'exercise')}">${CROSS}</button><input class="eo" id="o-${esc(e.id)}" aria-label="Detail" maxlength="40" placeholder="Detail (e.g. 25 lb)" value="${esc(e.note)}"><select class="et" id="t-${esc(e.id)}" aria-label="Exercise type">${topts(e)}</select></div>`;
+  // The input text and a manually selected picture are independent. Never
+  // change a stored exercise's ID, even when its name or artwork changes.
+  const erow = (e) => `<div class="er" data-id="${esc(e.id)}" data-art="${esc(e.art || '')}">
+    <button class="art-pick" type="button" title="Choose illustration" aria-label="Choose illustration for ${esc(e.name || 'new exercise')}">${illustrate(e)}</button>
+    <input class="en" aria-label="Exercise name" maxlength="40" enterkeyhint="done" spellcheck="false" autocomplete="off" autocorrect="off" placeholder="Exercise name" value="${esc(e.name)}">
+    <label class="rep-field"><input class="erp" aria-label="Reps" type="number" inputmode="numeric" min="1" max="999" value="${e.reps}"><span>reps</span></label>
+    <button class="pm remove-ex" type="button" aria-label="Remove ${esc(e.name || 'exercise')}">${CROSS}</button>
+    <div class="find-move" hidden></div>
+    <input class="eo" aria-label="Detail" maxlength="40" placeholder="Note or weight" value="${esc(e.note)}">
+    <select class="et" aria-label="Exercise type">${topts(e)}</select>
+  </div>`;
+  function draft(r) {
+    return {
+      name: r.querySelector('.en').value.trim(),
+      art: r.dataset.art,
+      type: r.querySelector('.et').value,
+    };
+  }
+  function refreshArt(r) {
+    const e = draft(r),
+      button = r.querySelector('.art-pick');
+    button.innerHTML = illustrate(e);
+    button.setAttribute('aria-label', 'Choose illustration for ' + (e.name || 'new exercise'));
+    button.classList.toggle('manual', !!e.art);
+    r.querySelector('.remove-ex').setAttribute('aria-label', 'Remove ' + (e.name || 'exercise'));
+    r.querySelector('.et option[value=auto]').textContent = 'Auto · ' + TYPES[detect(e.name)][0];
+  }
+  function feedback(r, html = '') {
+    const host = r.querySelector('.find-move');
+    host.hidden = !html;
+    host.innerHTML = html;
+  }
+  function typing(r) {
+    const { name } = draft(r);
+    delete r.dataset.original;
+    delete r.dataset.keep;
+    r.dataset.typed = '1';
+    refreshArt(r);
+    if (name.length < 2) {
+      feedback(r);
+      return;
+    }
+    const hit = Catalog.match(name);
+    const list = Catalog.search(name).slice(0, 3);
+    if (!list.length) {
+      feedback(
+        r,
+        '<button type="button" data-browse>Choose a picture for your own exercise ' +
+          icon('chevron-right') +
+          '</button>',
+      );
+      return;
+    }
+    const choices = list.filter((m) => m.name.toLowerCase() !== name.toLowerCase());
+    feedback(
+      r,
+      choices
+        .map(
+          (m) =>
+            `<button type="button" data-complete="${m.id}">${Moves(m.id)}<span>${esc(m.id === hit.item?.id && hit.suggestion ? hit.suggestion : m.name)}</span>${icon('arrow-up-right')}</button>`,
+        )
+        .join(''),
+    );
+  }
+  function finishName(r) {
+    if (!r.dataset.typed) return;
+    delete r.dataset.typed;
+    const { name } = draft(r),
+      hit = Catalog.match(name);
+    const field = r.querySelector('.en');
+    if (hit.correction && !r.dataset.keep) {
+      r.dataset.original = name;
+      field.value = hit.correction;
+      feedback(
+        r,
+        `<div class="correction"><span>Corrected “${esc(name)}”</span><button type="button" data-undo-name>Undo</button></div>`,
+      );
+    } else if (hit.suggestion && !r.dataset.keep) {
+      feedback(
+        r,
+        `<button type="button" data-complete="${hit.item.id}">Use “${esc(hit.suggestion)}” instead?</button>`,
+      );
+    } else feedback(r);
+    refreshArt(r);
+  }
+  function fillName(r, name) {
+    const field = r.querySelector('.en');
+    field.value = name;
+    delete r.dataset.typed;
+    delete r.dataset.original;
+    feedback(r);
+    refreshArt(r);
+    setDirty(true);
+  }
+  function addRow(name = '') {
+    const id = 'x' + Date.now().toString(36);
+    $('#ed').insertAdjacentHTML('beforeend', erow({ id, name, note: '', reps: 10, type: 'auto' }));
+    setDirty(true);
+    const r = $('#ed').lastElementChild;
+    if (!name) r.querySelector('.en').focus({ preventScroll: true });
+    r.scrollIntoView({ block: 'center' });
+    return r;
+  }
+  function browseArt(r = null) {
+    const current = r ? draft(r) : null;
+    const hasName = !!current?.name;
+    const title = hasName ? 'Choose illustration' : 'Exercise library';
+    const auto = current ? illustrate({ ...current, art: '' }) : '';
+    openPanel(
+      'library',
+      title,
+      `<div class="library">
+      ${hasName ? `<button class="auto-art" type="button" data-auto>${auto}<span>Match automatically<small>${esc(current.name)}</small></span>${current.art ? '' : icon('check')}</button>` : ''}
+      <div class="lib-input"><svg class="icon" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input type="search" aria-label="Search exercises" placeholder="Search exercises" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="60"></div>
+      <div class="lib-cats">${['All', ...Catalog.categories].map((c) => `<button type="button" data-cat="${c}" aria-pressed="${c === 'All'}">${c}</button>`).join('')}</div>
+      <div class="lib-label"><span aria-live="polite" id="lib-count"></span><span>${hasName ? 'Changes the picture only' : 'Tap to add'}</span></div>
+      <div class="lib-grid" aria-label="Exercise illustrations"></div>
+    </div>`,
+    );
+    const library = $('.library'),
+      field = library.querySelector('input'),
+      grid = library.querySelector('.lib-grid');
+    let filter = 'All',
+      results,
+      rendered;
+    function more() {
+      const page = results.slice(rendered, rendered + 36);
+      rendered += page.length;
+      grid.querySelector('.lib-more')?.remove();
+      grid.insertAdjacentHTML(
+        'beforeend',
+        page
+          .map(
+            (item) =>
+              `<button class="lib-tile" type="button" data-key="${item.id}" ${current?.art === item.id ? 'aria-pressed="true"' : ''}>${Moves(item.id)}<span>${esc(item.name)}</span></button>`,
+          )
+          .join(''),
+      );
+      if (rendered < results.length)
+        grid.insertAdjacentHTML(
+          'beforeend',
+          '<button class="lib-more" type="button" data-more>Show more</button>',
+        );
+    }
+    function refresh() {
+      results = Catalog.search(field.value, filter);
+      rendered = 0;
+      grid.innerHTML = '';
+      grid.scrollTop = 0;
+      $('#lib-count').textContent = results.length + ' exercise' + (results.length === 1 ? '' : 's');
+      if (results.length) more();
+      else
+        grid.innerHTML =
+          '<div class="lib-empty"><strong>No matches here</strong><p>Try a shorter name or another category.</p><button class="btn" type="button" data-reset>Show all</button></div>';
+    }
+    function changeFilter(cat) {
+      filter = cat;
+      library
+        .querySelectorAll('[data-cat]')
+        .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === cat)));
+      refresh();
+    }
+    grid.onscroll = () => {
+      if (grid.scrollHeight - grid.scrollTop - grid.clientHeight < 170 && rendered < results.length) more();
+    };
+    field.oninput = refresh;
+    field.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        field.blur();
+      }
+    };
+    library.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const data = b.dataset;
+      if (data.cat) {
+        changeFilter(data.cat);
+        b.scrollIntoView({ block: 'nearest', inline: 'center' });
+        return;
+      }
+      if ('reset' in data) {
+        field.value = '';
+        changeFilter('All');
+        library.querySelector('.lib-cats').scrollLeft = 0;
+        return;
+      }
+      if ('more' in data) {
+        more();
+        return;
+      }
+      if (!data.key && !('auto' in data)) return;
+      const item = Catalog.byId.get(data.key);
+      closePanel();
+      if (!r) {
+        addRow(item.name);
+        return;
+      }
+      if (!hasName) {
+        r.dataset.art = '';
+        fillName(r, item.name);
+      } else {
+        r.dataset.art = item?.id || '';
+        refreshArt(r);
+        setDirty(true);
+      }
+      r.scrollIntoView({ block: 'nearest' });
+    };
+    refresh();
+  }
+  $('#browse').onclick = () => browseArt();
+  $('#browse-count').textContent = Catalog.items.length + ' exercises';
+  $('#browse-sample').innerHTML = ['backSquat', 'run', 'curl'].map((id) => Moves(id)).join('');
+  function offerUndo(changes) {
+    if (!changes.length) {
+      toast('Routine saved');
+      return;
+    }
+    toast(
+      changes.length === 1
+        ? 'Saved “' + changes[0].corrected + '”'
+        : 'Saved ' + changes.length + ' spelling corrections',
+    );
+    clearTimeout(tt);
+    const undo = document.createElement('button');
+    undo.textContent = 'Undo spelling';
+    undo.className = 'undo-spelling';
+    $('#toast').append(undo);
+    tt = setTimeout(() => {
+      $('#toast').hidden = true;
+    }, 7200);
+    undo.onclick = () => {
+      const d = S.days[tk()];
+      let labels = false;
+      for (const change of changes) {
+        const ex = S.ex.find((e) => e.id === change.id && e.name === change.corrected);
+        if (!ex) continue;
+        ex.name = change.original;
+        if (d?.labels?.[ex.id]) {
+          d.labels[ex.id].name = ex.name;
+          labels = true;
+        }
+        const r = [...$('#ed').children].find((row) => row.dataset.id === ex.id);
+        if (r && draft(r).name === change.corrected) {
+          r.querySelector('.en').value = ex.name;
+          refreshArt(r);
+        }
+      }
+      savePlan();
+      if (labels) saveDay(tk(), 0);
+      buildList();
+      render();
+      toast('Original spelling restored');
+    };
+  }
+
   function setDirty(d) {
     dirty = d;
     $('#eb').hidden = !d;
@@ -808,6 +1073,12 @@
         el.focus();
         return;
       }
+    const changes = [];
+    for (const row of $('#ed').children) {
+      finishName(row);
+      if (row.dataset.original)
+        changes.push({ id: row.dataset.id, original: row.dataset.original, corrected: draft(row).name });
+    }
     const ex = [...$('#ed').children]
       .map((r) => {
         const id = r.dataset.id,
@@ -821,6 +1092,7 @@
           reps,
           start: o ? o.start : reps,
           type: TYPES[t] ? t : 'auto',
+          art: Moves.has(r.dataset.art) ? r.dataset.art : '',
         };
       })
       .filter((e) => e.name);
@@ -850,7 +1122,7 @@
     buildList();
     buildEditor();
     render();
-    toast('Routine saved');
+    offerUndo(changes);
     show('today');
   }
 
@@ -1515,28 +1787,61 @@
   $('#poke').addEventListener('click', poke);
   $('#gm').addEventListener('click', () => goal(-1));
   $('#gp').addEventListener('click', () => goal(1));
-  $('#ed').addEventListener('input', () => setDirty(true));
+  $('#ed').addEventListener('input', (ev) => {
+    setDirty(true);
+    if (!ev.isComposing && ev.target.matches('.en')) typing(ev.target.closest('.er'));
+  });
   $('#ed').addEventListener('change', (ev) => {
     setDirty(true);
-    const r = ev.target.closest('.er');
-    if (r && ev.target.classList.contains('en'))
-      r.querySelector('.et option[value=auto]').textContent = 'Auto · ' + TYPES[detect(ev.target.value)][0];
+    if (ev.target.matches('.et')) refreshArt(ev.target.closest('.er'));
+  });
+  $('#ed').addEventListener('keydown', (ev) => {
+    if (ev.target.matches('.en') && ev.key === 'Enter' && !ev.isComposing) {
+      ev.preventDefault();
+      ev.target.blur();
+    }
+  });
+  $('#ed').addEventListener('focusout', (ev) => {
+    if (!ev.target.matches('.en')) return;
+    const row = ev.target.closest('.er');
+    if (ev.relatedTarget?.closest('.find-move')) return;
+    // Keep the pointer target in place until mobile browsers deliver click.
+    setTimeout(() => {
+      if (row.isConnected && ev.target !== document.activeElement) finishName(row);
+    }, 180);
+  });
+  $('#ed').addEventListener('mousedown', (ev) => {
+    if (ev.target.closest('.find-move button')) ev.preventDefault();
   });
   $('#ed').addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
-    if (b) {
-      b.closest('.er').remove();
+    if (!b) return;
+    const r = b.closest('.er'),
+      data = b.dataset;
+    if (b.matches('.remove-ex')) {
+      r.remove();
       setDirty(true);
+      return;
+    }
+    if (b.matches('.art-pick') || 'browse' in data) {
+      finishName(r);
+      browseArt(r);
+      return;
+    }
+    if ('undoName' in data) {
+      r.dataset.keep = '1';
+      fillName(r, r.dataset.original);
+    } else if (data.complete) {
+      const hit = Catalog.match(draft(r).name);
+      const label =
+        (hit.item?.id === data.complete && hit.suggestion) || Catalog.byId.get(data.complete).name;
+      r.dataset.art = '';
+      fillName(r, label);
+      r.querySelector('.en').blur();
     }
   });
-  $('#add').addEventListener('click', () => {
-    $('#ed').insertAdjacentHTML(
-      'beforeend',
-      erow({ id: 'x' + Date.now().toString(36), name: '', note: '', reps: 10, type: 'auto' }),
-    );
-    setDirty(true);
-    $('#ed').lastElementChild.querySelector('.en').focus();
-  });
+  $('#add').addEventListener('click', () => addRow());
+
   $('#cx').addEventListener('click', buildEditor);
   $('#sv').addEventListener('click', saveEdit);
   $('#bk').addEventListener('click', async () => {
