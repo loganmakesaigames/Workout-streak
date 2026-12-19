@@ -1,6 +1,6 @@
 // Offline support. App files: try the network first (so updates show up right away), fall back to the
 // saved copy when offline. Firebase library files never change for a given version, so they come from cache.
-const CACHE = 'streak-v7';
+const CACHE = 'streak-v8';
 const FILES = [
   './',
   './index.html',
@@ -64,5 +64,18 @@ self.addEventListener('fetch', (e) => {
       const res = await Promise.race([net.catch(() => null), slow]);
       return res || (await cache.match(req, { ignoreSearch: true })) || net;
     }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const scope = self.registration.scope;
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const app = windows.find((client) => client.url.startsWith(scope));
+      if (app) return app.focus();
+      return self.clients.openWindow(scope);
+    })(),
   );
 });

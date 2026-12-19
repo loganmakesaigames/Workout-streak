@@ -2619,3 +2619,39 @@ dialog::backdrop {
     background: #d9ff80;
   }
 }
+
+#alerts-panel .spread:first-child {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#alerts-panel .alert-test {
+  min-height: 40px;
+  color: var(--warm);
+  font-size: 14px;
+}
+#alerts-panel .pref .switch {
+  margin-left: auto;
+}
+#alerts-panel .pref:first-of-type {
+  margin-top: 6px;
+}
+#daily-options {
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
+}
+#daily-options label {
+  font-size: 14px;
+  font-weight: 650;
+}
+#alert-time {
+  width: 146px;
+  padding-inline: 6px;
+  text-align: center;
+}
+#calendar-alert {
+  margin-top: 14px;
+}
+#alerts-panel .fine {
+  font-size: 13px;
+  line-height: 1.45;
+}

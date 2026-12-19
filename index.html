@@ -515,6 +515,36 @@
                 </button>
               </div>
             </section>
+            <section class="panel card" id="alerts-panel" aria-labelledby="alerts-title">
+              <div class="spread">
+                <h2 id="alerts-title">Notifications</h2>
+                <button class="alert-test" id="test-alert" hidden>Test alert</button>
+              </div>
+              <button class="pref" id="alert-rest" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#i-timer" /></svg>
+                Rest timer alerts<span class="switch" aria-hidden="true"></span>
+              </button>
+              <button class="pref" id="alert-daily" aria-pressed="false" aria-controls="daily-options">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M18 9a6 6 0 0 0-12 0c0 5-2 6-2 8h16c0-2-2-3-2-8M10 21h4M12 2v1" />
+                </svg>
+                Daily reminder<span class="switch" aria-hidden="true"></span>
+              </button>
+              <div id="daily-options" hidden>
+                <label for="alert-time" class="spread"
+                  >Remind me at<input type="time" id="alert-time" required value="18:00"
+                /></label>
+                <p class="fine">Streak skips days you’ve finished your workout.</p>
+                <button class="btn" id="calendar-alert">
+                  <svg class="icon" aria-hidden="true"><use href="#i-calendar-days" /></svg>Add to calendar
+                </button>
+                <p class="fine">
+                  For alerts when Streak is closed, import the calendar file. This separate daily reminder
+                  always repeats. Edit or remove it in Calendar.
+                </p>
+              </div>
+              <p class="fine" id="alert-status" role="status"></p>
+            </section>
             <section class="panel card" id="goal-panel">
               <h2>Weekly goal</h2>
               <div class="gc">

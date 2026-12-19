@@ -8,6 +8,12 @@ A mobile workout tracker. Tap the name or the circle to log an exercise, or choo
 
 In **Settings → Appearance**, choose **System**, **Light** or **Dark**. System follows your device by default. Your choice stays in this browser.
 
+## Notifications
+
+Under **Settings → Notifications**, turn on rest timer alerts or a daily workout reminder. Both start off. You can change the local time, send a test alert, or turn either one off. Daily reminders skip completed days. On iPhone, launch Streak from the Home Screen to request permission.
+
+The page needs to be running for these alerts. A suspended or closed browser cannot run the timers reliably. For a separate daily alarm, use **Add to calendar** and import the file into a calendar with alerts enabled. That recurring event is independent of Streak, so it repeats even on completed days. Manage it in your calendar.
+
 ## Exercise library
 
 Tap **Edit → Browse library** to search 207 illustrated exercises in 11 categories. Tap a tile to add it, then **Save changes**. You can also type a name with **Add exercise**. The preview updates as you type. Clear typos are corrected when you leave the name field. Tap **Undo** beside a correction or **Undo spelling** right after saving. Uncertain matches are suggestions.

@@ -1532,6 +1532,183 @@
   if (!clock || !Number.isFinite(clock.total) || clock.total <= 0 || !(clock.end > 0 || clock.left > 0))
     clock = null;
   if (clock) clock.guide = false;
+  // The page owns the timer. No remote push service or device registration.
+  const alerts = (() => {
+    const settingsKey = LS + '-alerts';
+    const sentKey = LS + '-daily-sent';
+    const valid = (time) => /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+    function settings() {
+      const saved = read(settingsKey);
+      return {
+        rest: saved?.rest === true,
+        daily: saved?.daily === true,
+        time: valid(saved?.time) ? saved.time : '18:00',
+      };
+    }
+    let options = settings();
+    let lastSent = read(sentKey);
+    const supported =
+      window.isSecureContext &&
+      'Notification' in window &&
+      'serviceWorker' in navigator &&
+      typeof window.ServiceWorkerRegistration?.prototype.showNotification === 'function' &&
+      typeof Notification.requestPermission === 'function' &&
+      (!ios || standalone);
+    const status = $('#alert-status');
+    const input = $('#alert-time');
+    function refresh() {
+      for (const name of ['rest', 'daily']) $('#alert-' + name).setAttribute('aria-pressed', options[name]);
+      $('#daily-options').hidden = !options.daily;
+      input.value = options.time;
+      const granted = supported && Notification.permission === 'granted';
+      const denied = supported && Notification.permission === 'denied';
+      $('#test-alert').hidden = !options.daily && !options.rest;
+      $('#test-alert').textContent = supported && !granted && !denied ? 'Enable phone alerts' : 'Test alert';
+      if (ios && !standalone)
+        status.textContent =
+          'For phone alerts, add Streak to your Home Screen in Safari, then launch it from there.';
+      else if (!supported) status.textContent = 'This browser supports in-app alerts only.';
+      else if (denied)
+        status.textContent =
+          'Phone alerts are blocked. Allow notifications in your device or browser settings. In-app alerts still work.';
+      else if (granted)
+        status.textContent = 'Keep Streak open for alerts. Your phone may delay them in the background.';
+      else
+        status.textContent =
+          options.rest || options.daily
+            ? 'In-app alerts are on. Enable phone alerts to see device notifications.'
+            : 'Turn on an alert to allow notifications on this device.';
+    }
+    async function ask() {
+      if (supported && Notification.permission === 'default') {
+        try {
+          await Notification.requestPermission();
+        } catch {}
+      }
+      refresh();
+    }
+    async function send(tag, title, body) {
+      if (!supported || Notification.permission !== 'granted') return false;
+      try {
+        const worker = await navigator.serviceWorker.getRegistration();
+        if (!worker?.active) return false;
+        await worker.showNotification(title, {
+          body,
+          tag: 'streak-' + tag,
+          icon: new URL('icon-192.png', worker.scope).href,
+        });
+        return true;
+      } catch {
+        status.textContent = 'Phone alert unavailable. In-app alerts still work.';
+        return false;
+      }
+    }
+    for (const name of ['rest', 'daily']) {
+      $('#alert-' + name).onclick = () => {
+        options[name] = !options[name];
+        write(settingsKey, options);
+        refresh();
+        if (options[name]) ask();
+      };
+    }
+    input.onchange = () => {
+      if (valid(input.value)) options.time = input.value;
+      else input.value = options.time;
+      write(settingsKey, options);
+    };
+    $('#test-alert').onclick = async () => {
+      await ask();
+      const sent = await send('test', 'Streak', 'Your workout alerts are ready.');
+      toast(sent ? 'Test notification sent' : 'Test alert · In-app reminders work here');
+    };
+    function target() {
+      const date = new Date();
+      const [h, m] = options.time.split(':').map(Number);
+      date.setHours(h, m, 0, 0);
+      return date;
+    }
+    function check() {
+      if (!options.daily || !S.ready || lastSent === tk()) return;
+      const elapsed = Date.now() - target().getTime();
+      if (elapsed < 0 || elapsed >= 5 * 60000) return;
+      const today = tk();
+      if (read(sentKey) === today || S.days[today]?.complete || read(LS)?.days?.[today]?.complete) return;
+      // Skip an active workout. Only one reminder per local day, including reloads.
+      if (clock || modal.open) return;
+      if (document.hidden && (!supported || Notification.permission !== 'granted')) return;
+      lastSent = today;
+      write(sentKey, today);
+      const message = 'Your workout is ready when you are.';
+      send('daily', 'Workout reminder', message).then((sent) => {
+        if (!sent || !document.hidden) toast(message);
+      });
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        refresh();
+        check();
+      }
+    });
+    window.addEventListener('storage', (event) => {
+      if (event.key === settingsKey) {
+        options = settings();
+        refresh();
+      }
+      if (event.key === sentKey) lastSent = read(sentKey);
+    });
+    setInterval(check, 15000);
+    setTimeout(check, 1000);
+    $('#calendar-alert').onclick = () => {
+      // A floating local time keeps the same hour across daylight saving changes.
+      const start = target();
+      if (start.getTime() <= Date.now() || S.days[tk()]?.complete) start.setDate(start.getDate() + 1);
+      const stamp = new Date()
+        .toISOString()
+        .replace(/[-:]/g, '')
+        .replace(/\.\d+Z$/, 'Z');
+      const date = key(start).replaceAll('-', '') + 'T' + options.time.replace(':', '') + '00';
+      const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Streak//Workout reminder//EN',
+        'BEGIN:VEVENT',
+        'UID:daily-workout@loganmakesaigames.github.io',
+        'DTSTAMP:' + stamp,
+        'DTSTART:' + date,
+        'DURATION:PT5M',
+        'RRULE:FREQ=DAILY',
+        'TRANSP:TRANSPARENT',
+        'SUMMARY:Streak workout',
+        'URL:https://loganmakesaigames.github.io/Workout-streak/',
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        'TRIGGER:PT0S',
+        'DESCRIPTION:Streak workout',
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR',
+        '',
+      ];
+      const link = document.createElement('a');
+      link.download = 'Streak-reminder.ics';
+      link.href = URL.createObjectURL(
+        new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' }),
+      );
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    };
+    refresh();
+    return {
+      rest(end) {
+        if (options.rest && Date.now() - end < 120000) {
+          send('rest', 'Rest complete', 'Your rest timer has finished.');
+        }
+      },
+    };
+  })();
+
   const timeText = (s) => pad(Math.floor(s / 60)) + ':' + pad(s % 60);
   const remaining = () =>
     clock ? Math.max(0, Math.ceil((clock.end ? clock.end - Date.now() : clock.left) / 1000)) : selected;
@@ -1566,6 +1743,12 @@
   function paintClock() {
     const n = remaining();
     if (clock && n === 0) {
+      const saved = read(clockKey);
+      if (saved && saved.end !== clock.end) {
+        clock = saved;
+        return;
+      }
+      if (saved) alerts.rest(clock.end);
       const next = clock.guide && view === 'between' && modal.open;
       clock = null;
       write(clockKey, null);
