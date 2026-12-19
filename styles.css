@@ -12,6 +12,10 @@
 :root {
   color-scheme: light;
   --bg: white;
+  --accent-ink: #111512;
+  --tint: #e8f4e8;
+  --control-line: #cdd4d0;
+  --hover: #e4ebe6;
   --card: white;
   --ink: #111512;
   --line: #e1e5e2;
@@ -28,6 +32,51 @@
   --pad: 26px;
   --edge: 32px;
   --radius: 12px;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #101311;
+  --card: #191d1b;
+  --ink: #f5f7f4;
+  --line: #303632;
+  --mute: #adb6af;
+  --warm: #b9f64c;
+  --hot: #b9f64c;
+  --hot2: #b9f64c;
+  --btn: #292f2c;
+  --tint: #263c2d;
+  --hover: #363f39;
+  --control-line: #424b45;
+}
+#appearance {
+  display: flex;
+  margin-top: 16px;
+  padding: 4px;
+  background: var(--btn);
+  border-radius: 10px;
+}
+#appearance button {
+  flex: 1;
+  gap: 6px;
+  height: 44px;
+  border-radius: 7px;
+  font-size: 14px;
+  color: var(--mute);
+}
+#appearance .icon {
+  width: 17px;
+  height: 17px;
+}
+#appearance [aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: 0 1px 5px #0002;
+}
+@media (max-width: 360px) {
+  #appearance button {
+    font-size: 13px;
+    gap: 4px;
+  }
 }
 * {
   box-sizing: border-box;
@@ -139,7 +188,7 @@ svg {
 .top {
   padding-top: env(safe-area-inset-top);
   border-bottom: 1px solid var(--line);
-  background: white;
+  background: var(--bg);
 }
 .head {
   height: 80px;
@@ -214,7 +263,7 @@ svg {
 .pill,
 .btn {
   padding: 0 17px;
-  border: 1px solid #d6dcd8;
+  border: 1px solid var(--control-line);
   gap: 7px;
 }
 .round {
@@ -232,7 +281,7 @@ svg {
 }
 #timer.active {
   color: var(--warm);
-  background: #e6f4e9;
+  background: var(--tint);
   border-color: transparent;
   font-variant-numeric: tabular-nums;
 }
@@ -516,7 +565,7 @@ main.wrap {
   background: var(--warm);
 }
 .d.done.now i {
-  color: var(--ink);
+  color: var(--accent-ink);
   background: var(--lime);
 }
 .d.done svg {
@@ -747,7 +796,7 @@ main.wrap {
 }
 .launch {
   padding-top: 17px;
-  background: var(--card);
+  background: var(--bg);
 }
 #start.finished {
   background: var(--field);
@@ -889,7 +938,7 @@ main.wrap {
   padding: 11px;
 }
 .badge.won > .icon {
-  background: #e8f4e8;
+  background: var(--tint);
   color: var(--warm);
 }
 .badge .check {
@@ -1021,7 +1070,7 @@ input,
 select,
 textarea {
   background: var(--card);
-  border: 1px solid #cdd4d0;
+  border: 1px solid var(--control-line);
   border-radius: 8px;
   min-height: 44px;
   padding: 0 11px;
@@ -1188,7 +1237,7 @@ dialog::backdrop {
 .skin-grid [aria-pressed='true'],
 .choices [aria-pressed='true'] {
   border-color: var(--hot);
-  background: #e8f4e8;
+  background: var(--tint);
   color: var(--warm);
 }
 #content .pic {
@@ -1555,7 +1604,7 @@ dialog::backdrop {
 }
 .lib-cats [aria-pressed='true'] {
   background: var(--lime);
-  color: var(--ink);
+  color: var(--accent-ink);
   font-weight: 750;
 }
 .lib-label {
@@ -1606,7 +1655,7 @@ dialog::backdrop {
 }
 .lib-tile[aria-pressed='true'] {
   border-color: var(--hot);
-  background: #e8f4e8;
+  background: var(--tint);
 }
 .lib-empty,
 .lib-more {
@@ -1629,7 +1678,7 @@ dialog::backdrop {
   #ed .art-pick:hover,
   .find-move button:hover,
   .auto-art:hover {
-    background: #e8f4e8;
+    background: var(--tint);
   }
   .lib-cats button:hover {
     box-shadow: inset 0 0 0 1px var(--warm);
@@ -1813,14 +1862,14 @@ dialog::backdrop {
 }
 #editor #ed input,
 #editor #ed select {
-  border-color: #d0d6d1;
+  border-color: var(--control-line);
 }
 @media (hover: hover) {
   .pill:hover,
   .round:hover,
   .btn:not(.pri):hover,
   .pm:not(:disabled):hover {
-    background: #e4ebe6;
+    background: var(--hover);
   }
   .tb:hover,
   .exercise:hover .nm,
@@ -2136,8 +2185,8 @@ dialog::backdrop {
   .launch {
     position: sticky;
     box-shadow:
-      10px 0 white,
-      -10px 0 white;
+      10px 0 var(--bg),
+      -10px 0 var(--bg);
     bottom: var(--nav);
     padding: 10px 0 12px;
     z-index: 2;
@@ -2148,7 +2197,7 @@ dialog::backdrop {
     bottom: 100%;
     inset-inline: 0;
     height: 9px;
-    background: linear-gradient(#fff0, #fff);
+    background: linear-gradient(transparent, var(--bg));
     pointer-events: none;
   }
   #start {
@@ -2484,5 +2533,89 @@ dialog::backdrop {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* In dark mode the accent also fills selected controls. */
+[data-theme='dark'] :focus-visible {
+  outline-color: var(--lime);
+}
+[data-theme='dark'] #appearance [aria-pressed='true'],
+[data-theme='dark'] .primary,
+[data-theme='dark'] .pri,
+[data-theme='dark'] .d.now i {
+  background: var(--lime);
+  color: var(--accent-ink);
+}
+[data-theme='dark'] .d.done i,
+[data-theme='dark'] .on .box {
+  color: var(--accent-ink);
+}
+[data-theme='dark'] .d.done:not(.now) i {
+  background: #73dda4;
+}
+[data-theme='dark'] .d.now.part i {
+  background: var(--btn);
+  color: var(--ink);
+}
+[data-theme='dark'] .d.fut i {
+  color: #98a49d;
+}
+[data-theme='dark'] .bar {
+  background: #323b35;
+}
+[data-theme='dark'] .pic {
+  background: var(--btn);
+}
+[data-theme='dark'] .on .pic {
+  background: var(--tint);
+}
+[data-theme='dark'] .box {
+  border-color: #69756d;
+}
+[data-theme='dark'] .on .box {
+  border-color: var(--warm);
+}
+[data-theme='dark'] #grid .p,
+[data-theme='dark'] .legend .p {
+  background: #40825b;
+}
+[data-theme='dark'] .switch {
+  background: #535d56;
+}
+[data-theme='dark'] [aria-pressed='true'] .switch {
+  background: var(--lime);
+}
+[data-theme='dark'] [aria-pressed='true'] .switch:before {
+  background: var(--accent-ink);
+}
+[data-theme='dark'] #gmsg {
+  color: #ff947a;
+}
+[data-theme='dark'] #toast {
+  background: #313a34;
+  color: var(--ink);
+}
+[data-theme='dark'] #note:not(:empty) {
+  background: var(--tint);
+  color: var(--ink);
+}
+[data-theme='dark'] dialog::backdrop {
+  background: #030604b8;
+}
+[data-theme='dark'] .tb.on {
+  color: var(--warm);
+}
+[data-theme='dark'] .tb.on:after {
+  background: currentColor;
+}
+[data-theme='dark'] #start.finished {
+  background: var(--field);
+  color: white;
+}
+@media (hover: hover) {
+  [data-theme='dark'] .primary:hover,
+  [data-theme='dark'] .pri:hover {
+    background: #d9ff80;
   }
 }

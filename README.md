@@ -4,6 +4,10 @@
 
 A mobile workout tracker. Tap the name or the circle to log an exercise, or choose **Start workout** for one exercise at a time. The timer counts down between exercises. Change the interval in **Settings** or turn it off. You can pause, extend or skip a break. The timer keeps its deadline across reloads, but background tabs and locked phones can delay alerts.
 
+## Appearance
+
+In **Settings → Appearance**, choose **System**, **Light** or **Dark**. System follows your device by default. Your choice stays in this browser.
+
 ## Exercise library
 
 Tap **Edit → Browse library** to search 207 illustrated exercises in 11 categories. Tap a tile to add it, then **Save changes**. You can also type a name with **Add exercise**. The preview updates as you type. Clear typos are corrected when you leave the name field. Tap **Undo** beside a correction or **Undo spelling** right after saving. Uncertain matches are suggestions.
