@@ -3073,3 +3073,534 @@ body.locked {
   font-size: 13px;
   line-height: 1.45;
 }
+
+/* Workouts and weekly planning */
+#workout-title,
+#modal-title,
+.routine-item b,
+.routine-move b,
+.record-item span,
+.planned-list b,
+.set-intro small {
+  overflow-wrap: anywhere;
+}
+#edit,
+#close {
+  flex: none;
+}
+.routine-actions,
+.switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.routine-actions {
+  margin-top: 16px;
+}
+.routine-actions button,
+.switcher button {
+  min-height: 44px;
+  border-radius: 8px;
+  font-size: 14px;
+  background: var(--btn);
+  letter-spacing: -0.02em;
+}
+.routine-actions svg {
+  width: 18px;
+  height: 18px;
+}
+#plan-week.planned {
+  color: var(--warm);
+  background: var(--tint);
+}
+.d.booked {
+  position: relative;
+}
+.d.booked::after {
+  content: '';
+  background: var(--warm);
+  border-radius: 50%;
+  width: 5px;
+  height: 5px;
+  position: absolute;
+  bottom: -8px;
+}
+.name-field {
+  display: grid;
+  gap: 6px;
+  margin: 20px 0 16px;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 700;
+}
+.name-field input {
+  width: 100%;
+  color: var(--ink);
+  font-weight: 650;
+}
+.switcher {
+  padding: 4px;
+  border-radius: 10px;
+  gap: 4px;
+  background: var(--btn);
+}
+.switcher button {
+  color: var(--mute);
+  min-height: 40px;
+}
+.switcher button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: 0 2px 5px #0001;
+}
+.workout-picker,
+#records {
+  margin-top: 10px;
+}
+.routine-item,
+.record-item,
+.routine-move {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  padding: 13px 0;
+  letter-spacing: -0.02em;
+  font-size: 16px;
+}
+.routine-item + .routine-item,
+.routine-move + .routine-move,
+.record-item + .record-item,
+.weekday + .weekday {
+  border-top: 1px solid var(--line);
+}
+.routine-item small,
+.record-item small,
+.last-log small,
+.set-intro small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--mute);
+  font-weight: 520;
+  letter-spacing: -0.01em;
+}
+.routine-item .icon,
+.record-item .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--mute);
+}
+.routine-item .circle-check {
+  color: var(--warm);
+  width: 22px;
+  height: 22px;
+}
+.mini-moves {
+  display: flex;
+}
+.mini-moves svg {
+  width: 44px;
+  height: 48px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--btn);
+}
+.mini-moves svg + svg {
+  margin-left: -10px;
+  box-shadow: -2px 0 var(--card);
+}
+.back-library {
+  justify-content: flex-start;
+  gap: 5px;
+  margin: -8px 0 8px;
+  min-height: 40px;
+  font-size: 14px;
+  color: var(--warm);
+}
+.back-library svg {
+  width: 16px;
+}
+.routine-move > span:last-child {
+  font-size: 14px;
+  color: var(--mute);
+}
+#content .routine-move .pic,
+#content .set-intro .pic {
+  width: 54px;
+  height: 54px;
+  margin: 0;
+  background: var(--btn);
+}
+.weekday {
+  display: grid;
+  grid-template-columns: 32% minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-weight: 670;
+  letter-spacing: -0.025em;
+  font-size: 15px;
+  padding: 8px 0;
+}
+.weekday select {
+  width: 100%;
+  padding: 0 8px;
+  color: var(--ink);
+  font-weight: 540;
+}
+.weekday.current {
+  color: var(--warm);
+}
+.planned-list {
+  padding: 12px 0;
+}
+/* Checklist and actual sets */
+.exercise-info {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: center;
+}
+.exercise-info .pic-button {
+  grid-row: span 2;
+}
+.exercise-info .exercise {
+  min-height: 28px;
+  align-items: flex-end;
+  padding-bottom: 1px;
+}
+.sets-link {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 14px;
+  min-height: 29px;
+  color: var(--warm);
+  overflow-wrap: anywhere;
+  gap: 4px;
+  align-self: start;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+}
+.sets-link:after {
+  content: '';
+  border-top: 1.5px solid;
+  border-right: 1.5px solid;
+  transform: rotate(45deg);
+  width: 5px;
+  height: 5px;
+  flex: none;
+}
+.has-sets .rep .pm {
+  display: none;
+}
+.has-sets .rep {
+  padding: 0 8px;
+}
+.set-intro,
+.last-log {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  font-size: 15px;
+}
+#set-unit {
+  padding: 0 8px;
+  font-weight: 670;
+}
+.last-log {
+  grid-template-columns: 1fr auto;
+  background: var(--tint);
+  padding: 12px 14px;
+  border-radius: 8px;
+  margin-top: 16px;
+  font-size: 14px;
+}
+.last-log button {
+  font-size: 14px;
+  color: var(--warm);
+  min-height: 40px;
+}
+.last-log small {
+  color: var(--ink);
+}
+.set-row {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1.3fr) 36px;
+  text-align: center;
+  margin: 10px 0;
+}
+.set-heading {
+  font-size: 13px;
+  font-weight: 660;
+  margin: 24px 0 8px;
+  color: var(--mute);
+}
+.set-heading small {
+  font-size: 11px;
+  font-weight: 510;
+}
+.set-row input {
+  min-width: 0;
+  text-align: center;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+  appearance: textfield;
+}
+.set-row input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.set-row button {
+  background: var(--btn);
+  border-radius: 50%;
+  height: 36px;
+}
+.set-row button:disabled {
+  visibility: hidden;
+}
+.set-row svg {
+  width: 16px;
+  height: 16px;
+}
+#add-set {
+  margin-top: 5px;
+}
+.summary-line {
+  margin: 22px 0 0;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+#content #save-sets {
+  margin-top: 12px;
+}
+#content [data-action='logsets'] {
+  margin-top: 10px;
+}
+#content [data-action='logsets'] + .primary {
+  margin-top: 10px;
+}
+/* Training report */
+.report .spread {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#report-span {
+  font-size: 14px;
+  min-height: 40px;
+  font-weight: 650;
+  padding: 0 7px;
+}
+#report-totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 23px 0;
+}
+#report-totals b {
+  display: block;
+  font: 400 clamp(24px, 6vw, 32px)/1.2 var(--display);
+  overflow-wrap: anywhere;
+}
+#report-totals small {
+  display: block;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 570;
+  margin-top: 4px;
+}
+#week-bars {
+  display: flex;
+  gap: 4px;
+}
+#week-bars button {
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 7px;
+}
+#week-bars span {
+  display: flex;
+  align-items: flex-end;
+  width: 80%;
+  max-width: 58px;
+  height: 90px;
+  background: var(--btn);
+  border-radius: 4px;
+  overflow: hidden;
+}
+#week-bars i {
+  width: 100%;
+  background: var(--warm);
+  border-radius: 4px 4px 0 0;
+}
+#week-bars small {
+  font-size: 11px;
+  color: var(--mute);
+  letter-spacing: -0.03em;
+}
+#week-bars:has(button:nth-child(12)) button:nth-child(odd) small {
+  visibility: hidden;
+}
+#week-bars button:last-child small {
+  color: var(--warm);
+}
+#report-help {
+  margin-top: 15px;
+  font-size: 13px;
+}
+.record-item {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 9px;
+  font-size: 15px;
+}
+.record-item strong {
+  font-weight: 780;
+  color: var(--warm);
+  font-variant-numeric: tabular-nums;
+}
+.entry.full {
+  text-align: left;
+}
+.plan-benefits {
+  display: grid;
+  gap: 12px;
+  margin-top: 15px;
+}
+.plan-benefits div {
+  display: flex;
+  gap: 10px;
+}
+.plan-benefits svg {
+  color: var(--warm);
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.plan-benefits span {
+  margin: 0;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 480;
+  line-height: 1.4;
+  text-transform: none;
+  letter-spacing: -0.01em;
+}
+.plan-benefits b {
+  display: block;
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--ink);
+}
+@media (max-width: 700px) {
+  .routine-actions {
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .routine-actions button {
+    font-size: 13px;
+    min-height: 42px;
+  }
+  .exercise-info {
+    column-gap: 10px;
+  }
+  .sets-link {
+    font-size: 13px;
+    min-height: 27px;
+  }
+  .exercise-info .exercise {
+    min-height: 26px;
+  }
+  .set-row {
+    gap: 6px;
+    grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.4fr) 36px;
+  }
+  .record-item {
+    font-size: 14px;
+  }
+  .routine-item,
+  .routine-move {
+    gap: 10px;
+    font-size: 15px;
+  }
+}
+@media (max-width: 370px) {
+  .exercise-info {
+    column-gap: 6px;
+  }
+  .mini-moves svg {
+    width: 36px;
+    height: 40px;
+  }
+  .sets-link {
+    font-size: 12px;
+  }
+  #report-totals {
+    gap: 6px;
+  }
+  #week-bars {
+    gap: 2px;
+  }
+  .weekday {
+    font-size: 14px;
+  }
+  .set-heading small {
+    display: block;
+  }
+  .plan-benefits {
+    gap: 9px;
+  }
+}
+@media (hover: hover) {
+  .routine-actions button:hover,
+  .routine-item:hover,
+  .record-item:hover {
+    background: var(--hover);
+  }
+  .sets-link:hover {
+    text-decoration: underline;
+  }
+}
+
+.free .report + .panel {
+  margin-top: 0;
+}
+.best-summary {
+  margin: 18px 0;
+  padding: 15px;
+  background: var(--tint);
+  border-radius: 10px;
+  font-size: 15px;
+  text-align: left;
+}
+.best-summary strong,
+.best-summary div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.best-summary strong {
+  color: var(--warm);
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+.best-summary strong .icon {
+  width: 18px;
+  height: 18px;
+}
+.best-summary div {
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+  margin-top: 8px;
+  font-weight: 590;
+}
+.best-summary div b {
+  flex: none;
+}

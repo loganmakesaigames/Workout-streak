@@ -9,15 +9,19 @@ Create an account with a username and unique test password. Accounts and workout
 | Plan | Included |
 | --- | --- |
 | Free · $0 | One-tap check-ins, weekly goals, streak history, milestones, daily reminders, themes and backups |
-| Streak Plus · $2.99 USD/month | Everything in Free, plus custom routines, the exercise library, guided workouts, rest timers and rep history |
+| Streak Pro · $2.99 USD/month | Everything in Free, plus saved workouts, a weekly schedule, 8 templates, the exercise library, guided workouts, rest timers, set logging and progress reports |
 
-Tap the plan name in the header to switch between Free and Plus. The preview has no payment form, charges or automatic renewal. Sign-in with Google, cloud storage and subscription payments require a [separate backend deployment](backend/README.md).
+Tap the plan name in the header to switch between Free and Pro. The preview has no payment form, charges or automatic renewal. Sign-in with Google, cloud storage and subscription payments require a [separate backend deployment](backend/README.md).
 
 ## Logging workouts
 
 On Free, tap **Log today’s workout**. Undo the check-in if needed. Logging exercises on the same day still counts as a single workout.
 
-On Plus, tap the name or the circle to log an exercise, or choose **Start workout** for one exercise at a time. The timer counts down between exercises. Change the interval in **Settings** or turn it off. You can pause, extend or skip a break. The timer keeps its deadline across reloads, but background tabs and locked phones can delay alerts.
+In Pro, open **Workouts** to create or duplicate a routine, or customize any of the eight templates. **Plan week** assigns a saved workout to each weekday. The schedule repeats and leaves a workout in progress alone. You can switch workouts at any time. Completing two in a day still adds only one day to your streak.
+
+Choose **Log sets** for individual reps and optional weights in pounds or kilograms. **Use last** copies your most recent session for that exercise. The **Progress** tab shows weekly totals for 4, 8 or 12 weeks. Tap a week to see its dates or a personal best to see the exercise log. Checking off an exercise without logging sets counts as one set. Free check-ins contribute to streaks only.
+
+On Pro, tap the name or the circle to log an exercise, or choose **Start workout** for one exercise at a time. The timer counts down between exercises. Change the interval in **Settings** or turn it off. You can pause, extend or skip a break. The timer keeps its deadline across reloads, but background tabs and locked phones can delay alerts.
 
 ## Appearance
 
@@ -25,7 +29,7 @@ In **Settings → Appearance**, choose **System**, **Light** or **Dark**. System
 
 ## Notifications
 
-Under **Settings → Notifications**, turn on rest timer alerts or a daily workout reminder. Both start off. The rest timer is part of Plus. You can change the local time, send a test alert, or turn either one off. Daily reminders skip completed days. On iPhone, launch Streak from the Home Screen to request permission.
+Under **Settings → Notifications**, turn on rest timer alerts or a daily workout reminder. Both start off. The rest timer is part of Pro. You can change the local time, send a test alert, or turn either one off. Daily reminders skip completed days. On iPhone, launch Streak from the Home Screen to request permission.
 
 The page needs to be running for these alerts. A suspended or closed browser cannot run the timers reliably. For a separate daily alarm, use **Add to calendar** and import the file into a calendar with alerts enabled. That recurring event is independent of Streak, so it repeats even on completed days. Manage it in your calendar.
 

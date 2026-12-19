@@ -431,7 +431,7 @@
           <button id="checkin" class="primary act"></button>
           <div id="quick-status" aria-live="polite"></div>
           <button id="compare" class="plus-promo">
-            <span><b>Streak Plus</b><small>Custom workouts, guided sets and rep tracking</small></span>
+            <span><b>Streak Pro</b><small>Plan your week, log sets and track personal bests</small></span>
             <svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg>
           </button>
         </div>
@@ -443,6 +443,14 @@
             </div>
             <button id="edit" class="edit">
               <svg class="icon pencil" aria-hidden="true"><use href="#i-pencil" /></svg>Edit
+            </button>
+          </div>
+          <div class="routine-actions">
+            <button id="routines">
+              <svg class="icon" aria-hidden="true"><use href="#i-dumbbell" /></svg>Workouts
+            </button>
+            <button id="plan-week">
+              <svg class="icon" aria-hidden="true"><use href="#i-calendar-days" /></svg>Plan week
             </button>
           </div>
           <div id="already-counted" hidden>
@@ -478,6 +486,19 @@
         </div>
         <div class="cols">
           <div>
+            <section class="panel card report" data-plus>
+              <div class="spread">
+                <h2>Training report</h2>
+                <select id="report-span" aria-label="Report length">
+                  <option value="4">4 weeks</option>
+                  <option value="8">8 weeks</option>
+                  <option value="12">12 weeks</option>
+                </select>
+              </div>
+              <div id="report-totals"></div>
+              <div id="week-bars"></div>
+              <p class="fine" id="report-help"></p>
+            </section>
             <div class="panel card">
               <div class="spread">
                 <h2>Last 12 weeks</h2>
@@ -495,10 +516,16 @@
               <div id="medals"></div>
             </div>
           </div>
-          <div class="panel card" data-plus>
-            <h2>Rep history</h2>
-            <p class="fine">Select an exercise to see your logged reps.</p>
-            <ul id="trend"></ul>
+          <div data-plus>
+            <section class="panel card">
+              <h2>Personal bests</h2>
+              <div id="records"></div>
+            </section>
+            <div class="panel card">
+              <h2>Rep history</h2>
+              <p class="fine">Select an exercise to see your logged reps.</p>
+              <ul id="trend"></ul>
+            </div>
           </div>
         </div>
       </section>
@@ -646,6 +673,9 @@
                 <svg class="icon plus" aria-hidden="true"><use href="#i-plus" /></svg>Add exercise
               </button>
             </div>
+            <label class="name-field"
+              >Workout name<input id="routine-name" type="text" maxlength="32" autocomplete="off"
+            /></label>
             <p class="fine">Type an exercise or browse the library. Tap a picture to change it.</p>
             <button type="button" id="browse" class="act">
               <span id="browse-sample" aria-hidden="true"></span>
@@ -727,6 +757,7 @@
     <div id="toast" role="status" hidden></div>
     <script src="moves.js"></script>
     <script src="catalog.js"></script>
+    <script src="training.js"></script>
     <script src="flame.js"></script>
     <script src="accounts.js"></script>
     <script src="app.js"></script>

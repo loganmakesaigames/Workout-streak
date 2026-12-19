@@ -224,19 +224,21 @@ const Accounts = (() => {
       subscription: subscription.data(),
       async save(snapshot, part) {
         if (auth.currentUser?.uid !== uid) throw Error('Sign in again.');
-        const { ex, goals, days: logs, pu } = snapshot;
+        const { ex, goals, days: logs, pu, book } = snapshot;
         if (part === 'profile')
-          return F.setDoc(owner, account.plus ? { ex, goals, pu } : { goals, pu }, { merge: true });
+          return F.setDoc(owner, account.plus ? { ex, goals, pu, book } : { goals, pu }, { merge: true });
         if (part) return F.setDoc(F.doc(days, part), logs[part]);
         // Restore a backup in bounded batches. Free can restore check-ins and goals.
         const items = Object.entries(logs);
         for (let n = 0; n < Math.max(1, items.length); n += 400) {
           const batch = F.writeBatch(db);
-          if (n === 0) batch.set(owner, account.plus ? { ex, goals, pu } : { goals, pu }, { merge: true });
+          if (n === 0)
+            batch.set(owner, account.plus ? { ex, goals, pu, book } : { goals, pu }, { merge: true });
           for (const [day, entry] of items.slice(n, n + 400)) {
             if (account.plus) batch.set(F.doc(days, day), entry);
             else if (entry.complete && !data.days[day]?.complete)
               batch.set(F.doc(days, day), {
+                ...entry,
                 date: day,
                 done: entry.done,
                 labels: entry.labels,

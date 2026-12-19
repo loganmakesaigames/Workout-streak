@@ -4,7 +4,7 @@ The published site runs a local phone preview. These server files are source cod
 
 ## Preview and migration
 
-The preview accepts a local username and a unique test password. The account stays in the current browser. The encrypted workout record and tab session are separate from Firebase. Make a backup from each preview account before switching the hosted site to Google. Keep a copy of the preview build available for exports. **Restore** in Google mode merges workout dates and goals. Free restores completed check-ins. Plus can also import routines and detailed logs. Backups never grant a subscription.
+The preview accepts a local username and a unique test password. The account stays in the current browser. The encrypted workout record and tab session are separate from Firebase. Make a backup from each preview account before switching the hosted site to Google. Keep a copy of the preview build available for exports. **Restore** in Google mode merges workout dates and goals. Free restores completed check-ins. Pro can also import routines and detailed logs. Backups never grant a subscription.
 
 ## Sandbox setup for the service owner
 

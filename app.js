@@ -106,7 +106,13 @@ function runStreak(account) {
   ].map(([id, name, note, reps]) => ({ id, name, note, reps, start: reps, type: 'auto' }));
   const fresh = () => DEF.map((e) => ({ ...e }));
   const S = {
-    ex: fresh(),
+    book: Training.restore(null, fresh()),
+    get ex() {
+      return Training.active(this.book).ex;
+    },
+    set ex(value) {
+      Training.active(this.book).ex = value;
+    },
     goals: [{ from: '', goal: 3 }],
     days: {},
     pu: 0,
@@ -138,9 +144,14 @@ function runStreak(account) {
   const cleanDay = (k, d) => ({
     date: k,
     done: Object.fromEntries(
-      Object.entries(d.done).filter(([id, n]) => typeof n === 'number' && n >= 1 && n <= 999),
+      Object.entries(d.done).filter(([id, n]) => Number.isInteger(n) && n >= 1 && n <= 49950),
     ),
     labels: d.labels || {},
+    ...(Array.isArray(d.finished)
+      ? { finished: d.finished.filter((id) => typeof id === 'string') }
+      : d.complete && !d.quick
+        ? { finished: ['main'] }
+        : {}),
     complete: !!d.complete,
     quick: !!d.quick && !!d.complete,
     u: +d.u || 0,
@@ -148,18 +159,8 @@ function runStreak(account) {
 
   function apply(v) {
     if (Array.isArray(v.ex)) {
-      const ex = v.ex
-        .filter((e) => e && e.id && e.name)
-        .map((e) => ({
-          id: String(e.id).slice(0, 40),
-          name: String(e.name).slice(0, 40),
-          art: Moves.has(e.art) ? e.art : '',
-          note: String(e.note || '').slice(0, 40),
-          reps: clamp(Math.round(+e.reps) || 1, 1, 999),
-          start: clamp(Math.round(+e.start) || Math.round(+e.reps) || 1, 1, 999),
-          type: Object.hasOwn(TYPES, e.type) ? e.type : 'auto',
-        }));
-      if (ex.length) S.ex = ex.filter((e, i) => ex.findIndex((x) => x.id === e.id) === i);
+      const rows = Training.exercises(v.ex);
+      if (rows.length) S.book = Training.restore(v.book, rows);
     }
     if (Array.isArray(v.goals) && v.goals.length)
       S.goals = v.goals
@@ -503,7 +504,11 @@ function runStreak(account) {
     $('#list').innerHTML = order(S.ex)
       .map(
         (e) => `<li class="ex" data-id="${esc(e.id)}">
- <button class="exercise act" aria-pressed="false">${picture(e)}<span><span class="nm">${esc(e.name)}</span><span class="sub">${details(e)}</span></span></button>
+ <div class="exercise-info">
+ <button class="pic-button" data-log aria-label="Log sets for ${esc(e.name)}">${picture(e)}</button>
+ <button class="exercise act" aria-pressed="false"><span class="nm">${esc(e.name)}</span></button>
+ <button class="sets-link" data-log aria-label="Log or edit sets for ${esc(e.name)}"></button>
+ </div>
  ${repControl(e)}<button class="tick act" aria-pressed="false" aria-label="Mark ${esc(e.name)} complete"><span class="box">${icon('check')}</span></button></li>`,
       )
       .join('');
@@ -525,6 +530,17 @@ function runStreak(account) {
       li.classList.toggle('on', on);
       li.querySelectorAll('.tick,.exercise').forEach((b) => b.setAttribute('aria-pressed', on));
       refreshReps(li, e);
+      const meta = d?.labels?.[e.id],
+        sets = Training.cleanSets(meta?.sets);
+      li.classList.toggle('has-sets', !!sets.length);
+      li.querySelector('.sets-link').textContent = sets.length
+        ? sets.length + ' set' + (sets.length === 1 ? '' : 's') + ' · Edit'
+        : (e.note ? e.note + ' · ' : '') + 'Log sets';
+      if (sets.length) {
+        const reps = Training.total(sets);
+        li.querySelector('.n b').textContent = reps;
+        li.querySelector('.n small').textContent = reps === 1 ? 'rep' : 'reps';
+      }
     }
     $('#cnt').innerHTML = `<b>${c}</b> of ${S.ex.length} done`;
     $('#bar i').style.width = (c / S.ex.length) * 100 + '%';
@@ -594,7 +610,9 @@ function runStreak(account) {
   }
 
   function trend() {
-    const ks = Object.keys(S.days).sort();
+    const ks = Object.keys(S.days)
+      .filter((k) => k <= tk())
+      .sort();
     $('#trend').innerHTML = order(S.ex)
       .map((e) => {
         const pts = ks
@@ -605,17 +623,427 @@ function runStreak(account) {
         const lo = Math.min(...pts),
           hi = Math.max(...pts),
           y = (p) => (hi === lo ? 15 : 26 - ((p - lo) / (hi - lo)) * 22),
-          up = e.reps - e.start;
+          first = pts[0],
+          last = pts[pts.length - 1],
+          up = pts.length > 1 ? last - first : null,
+          detail =
+            pts.length > 1
+              ? first + ' → ' + last + ' reps'
+              : pts.length
+                ? last + ' reps logged'
+                : 'Target · ' + e.reps + ' reps';
         const line =
           pts.length > 1
             ? `<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map((p, i) => `${((i / (pts.length - 1)) * 100).toFixed(1)},${y(p).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--hot2)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`
             : '<span class="tw">—</span>';
-        return `<li><button data-id="${esc(e.id)}"><div><span class="nm">${esc(e.name)}</span><span class="sub">${e.start} → ${e.reps} reps</span></div>${line}<b class="${up > 0 ? 'up' : ''}">${up > 0 ? '+' + up : up}</b>${icon('chevron-right')}</button></li>`;
+        return `<li><button data-id="${esc(e.id)}"><div><span class="nm">${esc(e.name)}</span><span class="sub">${detail}</span></div>${line}<b class="${up > 0 ? 'up' : ''}">${up == null ? '' : up > 0 ? '+' + up : up}</b>${icon('chevron-right')}</button></li>`;
       })
       .join('');
   }
 
+  // Routine library and repeating weekly schedule
+  const currentRoutine = () => Training.active(S.book);
+  let newRoutine = false;
+  let reportSpan = 4;
+  function uniqueName(base) {
+    let name = base.slice(0, 32),
+      i = 2;
+    while (S.book.items.some((r) => r.name.toLowerCase() === name.toLowerCase()))
+      name = base.slice(0, 26) + ' ' + i++;
+    return name;
+  }
+  function setRoutine(id) {
+    S.book.active = id;
+    S.book.chosen = tk();
+    buildList();
+    buildEditor();
+    savePlan();
+    render();
+  }
+  function scheduleForToday() {
+    if (!S.ready || !account.plus || dirty) return;
+    const planned = Training.scheduled(S.book, new Date(), tk(), S.days[tk()]);
+    if (!planned) return;
+    S.book.active = planned;
+    S.book.chosen = tk();
+    buildList();
+    buildEditor();
+    savePlan();
+  }
+  function routineBar() {
+    $('#workout-title').textContent = currentRoutine().name;
+    const idx = Training.dayIndex(new Date());
+    const scheduled = S.book.week[idx] === S.book.active;
+    $('#date').textContent =
+      (scheduled ? 'Scheduled · ' : '') +
+      new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    $('#plan-week').classList.toggle('planned', S.book.week.some(Boolean));
+    for (const day of $$('#wk .d')) {
+      const name = S.book.items.find(
+        (r) => r.id === S.book.week[Training.dayIndex(parse(day.dataset.date))],
+      )?.name;
+      if (name) {
+        day.classList.add('booked');
+        day.title = name;
+        day.setAttribute('aria-label', day.getAttribute('aria-label') + ', ' + name);
+        day.disabled = false;
+      }
+    }
+  }
+  function canSwitch() {
+    if (!account.plus) return false;
+    if (dirty) {
+      show('set');
+      $('#editor').scrollIntoView({ block: 'start' });
+      toast('Save or cancel your routine edits first.');
+      return false;
+    }
+    return true;
+  }
+  function editorFor(rows, name) {
+    closePanel();
+    show('set');
+    newRoutine = true;
+    $('#routine-name').value = uniqueName(name);
+    $('#ed').innerHTML = rows.map((e) => erow({ ...e, id: Training.id() })).join('');
+    setDirty(true);
+    $('#editor').scrollIntoView({ block: 'start' });
+    $('#routine-name').focus({ preventScroll: true });
+    $('#routine-name').select();
+  }
+  function miniMoves(items) {
+    return (
+      '<span class="mini-moves" aria-hidden="true">' + items.slice(0, 2).map(illustrate).join('') + '</span>'
+    );
+  }
+  function libraryPanel(tab = 'saved') {
+    if (!canSwitch()) return;
+    const saved = tab === 'saved';
+    const rows = saved ? S.book.items : Training.templates;
+    const list = rows
+      .map((row, i) => {
+        const ex = saved ? row.ex : row.moves;
+        const desc =
+          (saved ? '' : row.equipment + ' · ') + ex.length + ' exercise' + (ex.length === 1 ? '' : 's');
+        const active = saved && row.id === S.book.active;
+        return `<button class="routine-item" data-pick="${i}">${miniMoves(ex)}<span><b>${esc(row.name)}</b><small>${esc(desc)}</small></span>${icon(active ? 'circle-check' : 'chevron-right')}</button>`;
+      })
+      .join('');
+    openPanel(
+      'workouts',
+      'Workouts',
+      `<div class="switcher" role="group" aria-label="Workouts">
+      <button data-library="saved" aria-pressed="${saved}">Saved (${S.book.items.length})</button>
+      <button data-library="templates" aria-pressed="${!saved}">Templates</button></div>
+      <div class="workout-picker">${list}</div>
+      <button class="primary" id="new-routine">${icon('plus')}New workout</button>`,
+    );
+    for (const b of $$('#content [data-library]')) b.onclick = () => libraryPanel(b.dataset.library);
+    $('#new-routine').onclick = () => editorFor([], 'New workout');
+    for (const b of $$('#content [data-pick]')) b.onclick = () => routineDetail(rows[+b.dataset.pick], saved);
+  }
+  function routineDetail(item, saved) {
+    const rows = saved ? item.ex : Training.fromTemplate(item);
+    const list = order(rows)
+      .map(
+        (e) =>
+          `<div class="routine-move">${picture(e)}<b>${esc(e.name)}</b><span>${e.reps} reps</span></div>`,
+      )
+      .join('');
+    openPanel(
+      'routine-detail',
+      item.name,
+      `<button class="back-library" id="back-workouts">${icon('chevron-left')}${saved ? 'Saved workouts' : 'Templates'}</button>
+      ${list}
+      <button id="use-routine" class="primary">${saved ? 'Use today' : 'Save workout'} ${icon('arrow')}</button>
+      <div class="row"><button id="copy-routine" class="btn grow">${icon(saved ? 'copy' : 'pencil')}${saved ? 'Duplicate' : 'Customize'}</button>
+      ${saved && S.book.items.length > 1 ? '<button class="btn" id="delete-routine">Delete</button>' : ''}</div>`,
+    );
+    $('#back-workouts').onclick = () => libraryPanel(saved ? 'saved' : 'templates');
+    $('#use-routine').onclick = () => {
+      const r = saved ? item : Training.make(S.book, uniqueName(item.name), rows);
+      closePanel();
+      setRoutine(r.id);
+      show('today');
+      toast(saved ? 'Workout selected' : 'Saved to your workouts');
+    };
+    $('#copy-routine').onclick = () => editorFor(rows, saved ? item.name.slice(0, 26) + ' copy' : item.name);
+    const remove = $('#delete-routine');
+    if (remove)
+      remove.onclick = () => {
+        if (
+          !confirm(
+            'Delete “' +
+              item.name +
+              '” from your workouts and weekly plan? Logged workouts will stay in history.',
+          )
+        )
+          return;
+        S.book.items = S.book.items.filter((r) => r.id !== item.id);
+        S.book.week = S.book.week.map((id) => (id === item.id ? '' : id));
+        if (S.book.active === item.id) setRoutine(S.book.items[0].id);
+        else {
+          savePlan();
+          render();
+        }
+        libraryPanel();
+      };
+  }
+  function planWeek() {
+    if (!canSwitch()) return;
+    const today = Training.dayIndex(new Date());
+    const rows = Training.days
+      .map((name, i) => {
+        const list = S.book.items
+          .map(
+            (r) =>
+              `<option value="${r.id}" ${r.id === S.book.week[i] ? 'selected' : ''}>${esc(r.name)}</option>`,
+          )
+          .join('');
+        return `<label class="weekday ${i === today ? 'current' : ''}">${name}<select data-weekday="${i}"><option value="">Unscheduled</option>${list}</select></label>`;
+      })
+      .join('');
+    openPanel(
+      'planner',
+      'Plan your week',
+      `<p class="fine">Choose a saved workout for each day. Your plan repeats weekly. Unscheduled days stay open.</p>
+      ${rows}
+      <button id="save-week" class="primary">Save weekly plan</button>
+      <button class="textbtn full" id="clear-week">Clear schedule</button>`,
+    );
+    $('#clear-week').onclick = () => $$('[data-weekday]').forEach((el) => (el.value = ''));
+    $('#save-week').onclick = () => {
+      const before = S.book.week[today];
+      S.book.week = Array.from($$('[data-weekday]'), (el) => el.value);
+      const planned = S.book.week[today];
+      closePanel();
+      if (planned && planned !== before && !Object.keys(S.days[tk()]?.done || {}).length) setRoutine(planned);
+      else {
+        savePlan();
+        render();
+      }
+      toast('Weekly plan saved');
+    };
+  }
+  $('#routines').onclick = () => libraryPanel();
+  $('#plan-week').onclick = planWeek;
+  $('#routine-name').oninput = () => setDirty(true);
+
+  // Actual sets are stored with the day's label. The checklist target remains
+  // separate, so changing a routine won't rewrite a completed set.
+  const setText = (sets, unit) =>
+    sets.map((s) => (s.load == null ? s.reps + ' reps' : s.reps + ' × ' + s.load + ' ' + unit)).join('  ·  ');
+  function historyFor(e) {
+    const name = Training.identity(e.name);
+    return Training.entries(S.days, tk(), S.book).filter(
+      (log) => log.key === name || (log.id === e.id && log.name === 'Exercise'),
+    );
+  }
+  function setDetails(day, id) {
+    const label = day?.labels?.[id],
+      sets = Training.cleanSets(label?.sets);
+    return sets.length ? setText(sets, label.unit === 'kg' ? 'kg' : 'lb') : '';
+  }
+  function logSets(e, guided = false) {
+    if (!account.plus || !e) return;
+    const date = tk(),
+      day = S.days[date],
+      label = day?.labels?.[e.id];
+    const logged = Training.cleanSets(label?.sets);
+    const last = historyFor(e).find((row) => row.date !== date);
+    const prior = last?.sets.length ? last.sets : last ? [{ reps: last.reps, load: null }] : [];
+    const unit = label?.unit || last?.unit || read(LS + '-load-unit') || 'lb';
+    const saving = day?.done[e.id] != null;
+    openPanel(
+      'sets',
+      e.name,
+      `<form id="sets-form">
+      <div class="set-intro">${picture(e)}<div><b>Set log</b><small>${details(e) || 'Record the sets you completed.'}</small></div>
+        <select id="set-unit" aria-label="Weight unit"><option ${unit === 'lb' ? 'selected' : ''}>lb</option><option ${unit === 'kg' ? 'selected' : ''}>kg</option></select></div>
+      ${last ? `<div class="last-log"><div><b>Last time · ${parse(last.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</b><small>${setText(prior, last.unit)}</small></div><button type="button" id="copy-last">Use last</button></div>` : ''}
+      <div class="set-row set-heading"><span>Set</span><span>Reps</span><span>Weight <small>(optional)</small></span></div>
+      <div id="set-lines"></div>
+      <button type="button" class="full btn" id="add-set">${icon('plus')}Add set</button>
+      <div class="summary-line" id="set-summary" aria-live="polite"></div>
+      <button type="submit" class="primary" id="save-sets">${icon('check')}${saving ? 'Update sets' : guided ? 'Save and continue' : 'Save & complete'}</button>
+      <button type="button" class="textbtn full" id="leave-sets">${guided ? 'Back to exercise' : 'Cancel'}</button>
+    </form>`,
+    );
+    const lines = $('#set-lines'),
+      selector = $('#set-unit');
+    const getRows = () =>
+      [...lines.children].map((row) => ({
+        reps: row.querySelector('.set-count').valueAsNumber,
+        load:
+          row.querySelector('.set-load').value === '' ? null : row.querySelector('.set-load').valueAsNumber,
+      }));
+    function total() {
+      const rows = getRows();
+      const reps = Training.total(rows);
+      const weight = rows.reduce((sum, s) => sum + (s.load || 0) * s.reps, 0);
+      $('#set-summary').textContent =
+        Number.isFinite(reps) && reps > 0
+          ? rows.length +
+            ' set' +
+            (rows.length === 1 ? '' : 's') +
+            ' · ' +
+            reps +
+            ' reps' +
+            (weight > 0
+              ? ' · ' +
+                weight.toLocaleString('en-US', { maximumFractionDigits: 2 }) +
+                ' ' +
+                selector.value +
+                ' total'
+              : '')
+          : '';
+    }
+    function draw(rows) {
+      lines.innerHTML = rows
+        .map(
+          ({ reps, load }, i) => `<div class="set-row">
+        <b>${i + 1}</b>
+        <input aria-label="Set ${i + 1} reps" class="set-count" type="number" inputmode="numeric" min="1" max="999" required value="${Number.isFinite(reps) ? reps : ''}"/>
+        <input aria-label="Set ${i + 1} weight" class="set-load" type="number" inputmode="decimal" min="0" max="9999" step="0.01" value="${Number.isFinite(load) ? load : ''}" placeholder="—"/>
+        <button type="button" aria-label="Remove set ${i + 1}" data-drop="${i}" ${rows.length === 1 ? 'disabled' : ''}>${icon('minus')}</button></div>`,
+        )
+        .join('');
+      $('#add-set').disabled = rows.length >= 50;
+      total();
+    }
+    lines.oninput = total;
+    lines.onclick = (event) => {
+      const remove = event.target.closest('[data-drop]');
+      if (remove) draw(getRows().filter((_, i) => i !== +remove.dataset.drop));
+    };
+    selector.onchange = total;
+    $('#add-set').onclick = () => {
+      const rows = getRows();
+      draw([...rows, { ...rows[rows.length - 1] }]);
+      lines.lastElementChild.scrollIntoView({ block: 'nearest' });
+    };
+    if (last)
+      $('#copy-last').onclick = () => {
+        selector.value = last.unit;
+        draw(prior);
+      };
+    $('#leave-sets').onclick = () => (guided ? focusNext() : closePanel());
+    $('#sets-form').onsubmit = (event) => {
+      event.preventDefault();
+      if (!account.plus || date !== tk() || (guided && e.id !== nextExercise()?.id)) {
+        closePanel();
+        return;
+      }
+      const sets = Training.cleanSets(getRows());
+      if (!sets.length) return;
+      write(LS + '-load-unit', selector.value);
+      const record = { sets, unit: selector.value };
+      closePanel();
+      toggle(e.id, record);
+      if (guided && view !== 'win') {
+        if (prefs.rest) startClock(prefs.rest, true);
+        else focusNext();
+      } else if (view !== 'win') toast('Sets saved');
+    };
+    draw(logged.length ? logged : [{ reps: day?.done[e.id] || e.reps, load: null }]);
+  }
+
+  function report(st) {
+    const rows = Training.entries(S.days, tk(), S.book);
+    const bands = Array.from({ length: reportSpan }, (_, i) => {
+      const start = add(st.cur, 7 * (i + 1 - reportSpan)),
+        until = key(add(start, 7)),
+        from = key(start);
+      const logs = rows.filter((o) => o.date >= from && o.date < until);
+      return {
+        from,
+        logs,
+        dates: new Set(logs.map((o) => o.date)),
+        reps: logs.reduce((n, o) => n + o.reps, 0),
+      };
+    });
+    const max = Math.max(1, ...bands.map((w) => w.reps)),
+      all = bands.flatMap((w) => w.logs);
+    const number = (n) => n.toLocaleString('en-US');
+    $('#report-totals').innerHTML = [
+      [number(bands.reduce((n, b) => n + b.dates.size, 0)), 'Days logged'],
+      [number(all.reduce((n, row) => n + (row.sets.length || 1), 0)), 'Sets'],
+      [number(all.reduce((n, row) => n + row.reps, 0)), 'Reps'],
+    ]
+      .map(([num, name]) => `<div><b>${num}</b><small>${name}</small></div>`)
+      .join('');
+    $('#week-bars').innerHTML = bands
+      .map((w, i) => {
+        const label = parse(w.from).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        return `<button data-week="${i}" aria-label="Week of ${label}, ${w.reps} reps"><span><i style="height:${Math.round((w.reps / max) * 100)}%"></i></span><small>${parse(w.from).getMonth() + 1}/${parse(w.from).getDate()}</small></button>`;
+      })
+      .join('');
+    $('#week-bars').onclick = (ev) => {
+      const button = ev.target.closest('[data-week]');
+      if (!button || !account.plus) return;
+      const w = bands[+button.dataset.week];
+      const list = [...w.dates]
+        .sort()
+        .map((date) => {
+          const count = w.logs.filter((l) => l.date === date).reduce((n, l) => n + l.reps, 0);
+          return `<button class="entry full" data-date="${date}">${dayName(date)}<b>${count} reps</b></button>`;
+        })
+        .join('');
+      openPanel(
+        'week-report',
+        'Week of ' + parse(w.from).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        `<p class="fine">${w.reps} total reps from logged exercises</p>${list || '<p>No exercises logged this week.</p>'}`,
+      );
+    };
+    $('#report-help').textContent = all.length
+      ? number(bands.at(-1).reps) +
+        ' reps this week · ' +
+        number(bands.at(-2).reps) +
+        ' last week. Tap a bar for daily totals.'
+      : 'Log an exercise to start your report. One-tap check-ins count toward your streak only.';
+    const groups = new Map();
+    for (const row of rows) {
+      const k = row.name === 'Exercise' ? row.id : row.key;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(row);
+    }
+    $('#records').innerHTML =
+      [...groups]
+        .map(([id, logs], i) => {
+          const { weight, reps } = Training.best(logs);
+          const best = weight ? weight.value + ' ' + weight.unit : reps.value + ' reps';
+          return `<button class="record-item" data-record="${i}"><span>${esc(logs[0].name)}<small>${weight ? 'Heaviest set' : 'Most reps in a set'}</small></span><strong>${best}</strong>${icon('chevron-right')}</button>`;
+        })
+        .join('') || '<p class="fine">Your best sets will appear here.</p>';
+    $('#records').onclick = (ev) => {
+      const button = ev.target.closest('[data-record]');
+      if (!button || !account.plus) return;
+      const logs = [...groups.values()][+button.dataset.record];
+      const { weight, reps } = Training.best(logs);
+      const info = (log) => (log.sets.length ? setText(log.sets, log.unit) : log.reps + ' reps');
+      openPanel(
+        'record',
+        logs[0].name,
+        `<div class="summary">${icon('trophy')}<div><h3>Personal bests</h3>
+        <p class="fine">${reps.value} reps in one set · ${dayName(reps.date)}</p>
+        ${weight ? '<p class="fine">' + weight.value + ' ' + weight.unit + ' · ' + dayName(weight.date) + '</p>' : ''}</div></div>` +
+          logs
+            .map(
+              (log) =>
+                `<button class="entry full" data-date="${log.date}"><span>${dayName(log.date)}<small class="sub">${info(log)}</small></span>${icon('chevron-right')}</button>`,
+            )
+            .join(''),
+      );
+    };
+  }
+  $('#report-span').onchange = (ev) => {
+    if (!account.plus) return;
+    reportSpan = +ev.target.value;
+    report(stats());
+  };
+
   function render() {
+    if (account.plus) scheduleForToday();
     const st = stats();
     $('#date').textContent = new Date().toLocaleDateString('en-US', {
       weekday: 'long',
@@ -625,8 +1053,12 @@ function runStreak(account) {
     hero(st);
     renderCheckin(st);
     if (account.plus) {
+      routineBar();
       list();
-      trend();
+      if (!$('#v-prog').hidden) {
+        trend();
+        report(st);
+      }
     }
     hist(st);
     medals(st);
@@ -637,7 +1069,14 @@ function runStreak(account) {
     document.body.classList.toggle('wait', !S.ready);
   }
 
-  const snapshot = () => ({ v: 2, ex: S.ex, goals: S.goals, days: S.days, pu: S.pu });
+  const snapshot = () => ({
+    v: 2,
+    ex: S.ex,
+    book: Training.pack(S.book),
+    goals: S.goals,
+    days: S.days,
+    pu: S.pu,
+  });
   const pending = new Set();
   function persist(part) {
     const job = account.save(snapshot(), part);
@@ -783,7 +1222,7 @@ function runStreak(account) {
   }
   function addRow(name = '') {
     if (!account.plus) return;
-    const id = 'x' + Date.now().toString(36);
+    const id = Training.id();
     $('#ed').insertAdjacentHTML('beforeend', erow({ id, name, note: '', reps: 10, type: 'auto' }));
     setDirty(true);
     const r = $('#ed').lastElementChild;
@@ -951,11 +1390,24 @@ function runStreak(account) {
   }
   function buildEditor() {
     if (!account.plus) return;
+    newRoutine = false;
+    $('#routine-name').value = currentRoutine().name;
     $('#ed').innerHTML = order(S.ex).map(erow).join('');
     setDirty(false);
   }
   function saveEdit() {
     if (!S.ready || !account.plus) return;
+    const workoutName = $('#routine-name').value.trim();
+    if (
+      !workoutName ||
+      S.book.items.some(
+        (r) => (newRoutine || r.id !== S.book.active) && r.name.toLowerCase() === workoutName.toLowerCase(),
+      )
+    ) {
+      toast(workoutName ? 'Give this workout a different name' : 'Name your workout');
+      $('#routine-name').focus();
+      return;
+    }
     for (const el of $$('#ed .en'))
       if (!el.value.trim()) {
         toast('Enter an exercise name');
@@ -989,24 +1441,27 @@ function runStreak(account) {
       toast('Keep at least one exercise');
       return;
     }
+    if (newRoutine) {
+      const r = { id: Training.id(), name: workoutName, ex };
+      S.book.items.push(r);
+      S.book.active = r.id;
+      S.book.chosen = tk();
+      newRoutine = false;
+    } else currentRoutine().name = workoutName;
     S.ex = ex;
     savePlan();
     const k = tk(),
       d = S.days[k];
-    if (d) {
+    if (d && ex.some((e) => d.done[e.id] != null)) {
       for (const e of ex) {
-        if (d.done[e.id] != null) {
+        if (d.done[e.id] != null && !Training.cleanSets(d.labels?.[e.id]?.sets).length) {
           d.done[e.id] = e.reps;
           d.labels ??= {};
-          d.labels[e.id] = { name: e.name, note: e.note };
+          d.labels[e.id] = { name: e.name, note: e.note, routine: workoutName };
         }
       }
-      saveDay(k, 0);
-      const c = !!d.quick || ex.every((x) => d.done[x.id] != null);
-      if (c !== d.complete) {
-        S.days[k] = { ...d, complete: c };
-        saveDay(k, 0);
-      }
+      Training.syncCompletion(d, S.book);
+      saveDay(k);
     }
     buildList();
     buildEditor();
@@ -1029,8 +1484,8 @@ function runStreak(account) {
     document.body.classList.toggle('free', !plus);
     $('#free-home').hidden = plus;
     $('#v-today').setAttribute('aria-labelledby', plus ? 'workout-title' : 'checkin-title');
-    $('#membership').textContent = plus ? 'Plus' : 'Free';
-    $('#membership-name').textContent = plus ? 'Streak Plus' : 'Streak Free';
+    $('#membership').textContent = plus ? 'Pro' : 'Free';
+    $('#membership-name').textContent = plus ? 'Streak Pro' : 'Streak Free';
     $('#manage-plan').textContent = plus ? 'Manage plan' : 'View plans';
     alerts.refresh();
     if (!plus && clock) resetClock();
@@ -1065,6 +1520,7 @@ function runStreak(account) {
       day = S.days[k];
     if (undo ? !day?.quick : account.plus || day?.complete) return;
     S.days[k] = {
+      ...day,
       date: k,
       done: day?.done || {},
       labels: day?.labels || {},
@@ -1092,7 +1548,7 @@ function runStreak(account) {
     const action = preview
       ? plus
         ? 'Switch to Free'
-        : 'Try Plus for free'
+        : 'Try Pro for free'
       : plus || sub?.needsPortal
         ? 'Manage subscription'
         : 'Continue to checkout';
@@ -1110,14 +1566,19 @@ function runStreak(account) {
         ${plus ? '' : '<span>Current plan</span>'}
       </section>
       <section class="plan-option ${plus ? 'current' : ''}">
-        <div class="spread"><h3>Streak Plus</h3><strong>$2.99 <small>/ month</small></strong></div>
-        <p>Everything in Free, plus custom routines, 207 illustrated exercises, guided workouts, rest timers and rep history.</p>
+        <div class="spread"><h3>Streak Pro</h3><strong>$2.99 <small>/ month</small></strong></div>
+        <p>Everything in Free, plus guided workouts, rest timers and 207 illustrated exercises.</p>
+        <div class="plan-benefits">
+          <div>${icon('calendar-days')}<span><b>Plan your week</b>Save routines or start with 8 templates.</span></div>
+          <div>${icon('dumbbell')}<span><b>Pick up where you left off</b>Log reps and weight. Reuse your last sets.</span></div>
+          <div>${icon('chart-no-axes-column')}<span><b>See your progress</b>Compare weeks and track personal bests.</span></div>
+        </div>
         ${plus ? '<span>Current plan</span>' : ''}
       </section>
       <p class="fine" id="pay-info">${preview ? 'Preview only. No card, charges or automatic renewal. Switch back anytime.' : renewal || (sub?.needsPortal ? 'Manage your existing subscription in Stripe.' : 'USD 2.99 per month. Renews monthly until canceled. Manage or cancel through Stripe in Settings.')}</p>
       <button class="primary" id="plan-action">${action}${icon('arrow')}</button>
       <p class="fine" id="pay-error" role="alert" hidden></p>
-      <button class="textbtn" data-action="close">${plus ? 'Keep Plus' : 'Stay on Free'}</button>`,
+      <button class="textbtn" data-action="close">${plus ? 'Keep Pro' : 'Stay on Free'}</button>`,
     );
     $('#plan-action').onclick = async (event) => {
       const button = event.currentTarget;
@@ -1137,7 +1598,7 @@ function runStreak(account) {
           buildEditor();
           membership();
           show('today');
-          toast(account.plus ? 'Plus preview on · No charge' : 'Switched to Free');
+          toast(account.plus ? 'Pro preview on · No charge' : 'Switched to Free');
         } else {
           await account.billing(plus || sub?.needsPortal ? 'portal' : 'checkout');
         }
@@ -1190,6 +1651,10 @@ function runStreak(account) {
     });
     document.title = TITLES[v] + ' — Streak';
     if (v === 'set' && account.plus && !dirty) buildEditor();
+    if (v === 'prog' && account.plus) {
+      trend();
+      report(stats());
+    }
     window.scrollTo(0, 0);
   }
 
@@ -1243,23 +1708,39 @@ function runStreak(account) {
     const d = S.days[k],
       entries = Object.entries(d?.done || {}),
       sum = entries.reduce((s, [id, v]) => s + Number(v), 0);
-    const title = d?.complete
-      ? 'Workout complete'
-      : entries.length
-        ? 'In progress'
-        : k === tk()
-          ? 'Ready when you are'
-          : 'No exercises logged';
+    const planned =
+      account.plus &&
+      k >= tk() &&
+      S.book.items.find((r) => r.id === S.book.week[Training.dayIndex(parse(k))]);
+    const preview = planned
+      ? '<div class="planned-list"><b>Scheduled · ' +
+        esc(planned.name) +
+        '</b><p class="fine">' +
+        order(planned.ex)
+          .map((e) => esc(e.name))
+          .join(' · ') +
+        '</p></div>'
+      : '';
+    const title =
+      planned && k > tk()
+        ? 'Upcoming workout'
+        : d?.complete
+          ? 'Workout complete'
+          : entries.length
+            ? 'In progress'
+            : k === tk()
+              ? 'Ready when you are'
+              : 'No exercises logged';
     const rows = entries
       .map(([id, reps]) => {
         const info = d.labels?.[id] || S.ex.find((e) => e.id === id) || DEF.find((e) => e.id === id);
-        return `<div class="entry"><span>${esc(info?.name || 'Past exercise')}<small class="sub">${esc(info?.note || '')}</small></span><b>${Number(reps)} reps</b></div>`;
+        return `<div class="entry"><span>${esc(info?.name || 'Past exercise')}<small class="sub">${[info?.routine, info?.note, setDetails(d, id)].filter(Boolean).map(esc).join(' · ')}</small></span><b>${Number(reps)} reps</b></div>`;
       })
       .join('');
     openPanel(
       'history',
       dayName(k),
-      `<div class="summary">${icon(d?.complete ? 'circle-check' : 'calendar-days')}<div><h3>${title}</h3><p class="fine">${entries.length ? entries.length + ' exercise' + (entries.length === 1 ? '' : 's') + ' · ' + sum + ' reps' : d?.quick ? 'One-tap check-in' : 'No exercises logged'}</p></div></div>${rows}${account.plus && k === tk() && !d?.complete ? '<button class="primary" data-action="begin">' + (entries.length ? 'Continue' : 'Start') + ' workout</button>' : ''}`,
+      `<div class="summary">${icon(d?.complete ? 'circle-check' : 'calendar-days')}<div><h3>${title}</h3><p class="fine">${entries.length ? entries.length + ' exercise' + (entries.length === 1 ? '' : 's') + ' · ' + sum + ' reps' : d?.quick ? 'One-tap check-in' : planned ? planned.ex.length + ' exercises planned' : 'No exercises logged'}</p></div></div>${preview}${rows}${account.plus && k === tk() && nextExercise() ? '<button class="primary" data-action="begin">' + (entries.length ? 'Continue' : 'Start') + ' workout</button>' : ''}`,
     );
   }
   function repLog(id) {
@@ -1273,11 +1754,11 @@ function runStreak(account) {
     openPanel(
       'log',
       e.name,
-      `<div class="summary">${icon('dumbbell')}<div><h3>${e.reps} reps</h3><p class="fine">Started at ${e.start} reps</p></div></div>` +
+      `<div class="summary">${icon('dumbbell')}<div><h3>${ks.length ? S.days[ks[0]].done[id] + ' reps last time' : 'No reps logged yet'}</h3><p class="fine">Current target · ${e.reps} reps</p></div></div>` +
         (ks
           .map(
             (k) =>
-              `<button class="entry full" data-date="${k}"><span>${dayName(k)} ${k.slice(0, 4)}</span><b>${Number(S.days[k].done[id])} reps</b></button>`,
+              `<button class="entry full" data-date="${k}"><span>${dayName(k)} ${k.slice(0, 4)}<small class="sub">${setDetails(S.days[k], id)}</small></span><b>${Number(S.days[k].done[id])} reps</b></button>`,
           )
           .join('') || '<p class="fine">Check this exercise off to log your first entry.</p>'),
     );
@@ -1291,47 +1772,68 @@ function runStreak(account) {
     const id = e.target.closest('[data-id]')?.dataset.id;
     if (id) repLog(id);
   };
-  function win() {
+  function win(firstToday) {
     const st = stats(),
       goalHit = st.week >= st.goal,
-      stripe = stripes.indexOf(st.total);
+      stripe = firstToday ? stripes.indexOf(st.total) : -1;
+    const rows = Training.entries(S.days, st.t, S.book);
+    const activeIds = new Set(S.ex.map((e) => e.id));
+    const session = rows.filter((log) => log.date === st.t && activeIds.has(log.id));
+    const setCount = session.reduce((n, row) => n + (row.sets.length || 1), 0);
+    const records = Training.improvements(rows, st.t, activeIds);
+    const highlights = records.length
+      ? '<div class="best-summary"><strong>' +
+        icon('trophy') +
+        'New personal best' +
+        (records.length > 1 ? 's' : '') +
+        '</strong>' +
+        records.map((r) => '<div>' + esc(r.name) + '<b>' + esc(r.value) + '</b></div>').join('') +
+        '</div>'
+      : '';
+
     chime('done');
     openPanel(
       'win',
       'Workout complete',
       `<div class="center congrats"><span class="buddy">${Flame.drawing('cheer')}</span><h3 class="streak-line"><span style="color:var(--warm)">${st.s}</span> day streak</h3>
- <p class="fine">${S.ex.length} exercise${S.ex.length === 1 ? '' : 's'} · ${S.ex.reduce((sum, e) => sum + Number(S.days[st.t].done[e.id]), 0)} reps</p>
+ <p class="fine">${esc(currentRoutine().name)} · ${setCount} set${setCount === 1 ? '' : 's'} · ${session.reduce((n, row) => n + row.reps, 0)} reps</p>
+ ${highlights}
  <h3>${goalHit ? 'Weekly goal reached' : st.week + ' of ' + st.goal + ' workouts this week'}</h3>
  ${stripe >= 0 ? '<p class="fine">' + ['First', 'Second', 'Third'][stripe] + ' stripe earned · ' + st.total + ' workout' + (st.total === 1 ? '' : 's') + '</p>' : ''}</div>
  <button class="primary" data-action="close">Done</button>`,
     );
   }
-  function toggle(id) {
+  function toggle(id, record = null) {
     if (!account.plus) return;
     const e = S.ex.find((x) => x.id === id);
     if (!e || !S.ready) return;
     const k = tk(),
       o = S.days[k],
-      d = { date: k, done: { ...o?.done }, labels: { ...o?.labels }, complete: false, u: 0 },
-      on = d.done[id] == null;
+      d = { ...o, date: k, done: { ...o?.done }, labels: { ...o?.labels }, u: 0 },
+      on = !!record || d.done[id] == null,
+      editing = !!record && o?.done?.[id] != null;
     if (on) {
-      d.done[id] = e.reps;
-      d.labels[id] = { name: e.name, note: e.note };
+      d.done[id] = record ? Training.total(record.sets) : e.reps;
+      d.labels[id] = { name: e.name, note: e.note, routine: currentRoutine().name, ...record };
     } else {
+      if (
+        Training.cleanSets(d.labels[id]?.sets).length &&
+        !confirm('Remove today’s logged sets for ' + e.name + '?')
+      )
+        return;
       delete d.done[id];
       delete d.labels[id];
     }
-    const detailed = S.ex.every((x) => d.done[x.id] != null);
-    d.quick = !!o?.quick && !detailed;
-    d.complete = d.quick || detailed;
+    const detailed = Training.syncCompletion(d, S.book);
     S.days[k] = d;
     saveDay(k, 0);
     render();
+    if (editing) return;
     if (on) {
       if (detailed) {
         if (clock) resetClock();
         react('cheer');
-        win();
+        win(!o?.complete);
       } else {
         react('cheer');
         chime('check');
@@ -1342,6 +1844,7 @@ function runStreak(account) {
     if (!account.plus) return;
     const e = S.ex.find((x) => x.id === id);
     if (!e || !S.ready) return;
+    if (Training.cleanSets(S.days[tk()]?.labels?.[id]?.sets).length) return logSets(e);
     const r = clamp(e.reps + dl, 1, 999);
     if (r === e.reps) return;
     e.reps = r;
@@ -1669,6 +2172,7 @@ function runStreak(account) {
       return;
     }
     focused = e.id;
+    const last = historyFor(e).find((row) => row.date !== tk());
     react('lift', 540);
     openPanel(
       'focus',
@@ -1677,6 +2181,8 @@ function runStreak(account) {
  <div class="bar"><i style="width:${(100 * doneToday()) / S.ex.length}%"></i></div>
  ${picture(e)}<h3 class="nm">${esc(e.name)}</h3><p class="fine">${details(e)}</p>
  ${repControl(e)}
+ ${last ? '<p class="fine">Last time · ' + (last.sets.length ? setText(last.sets, last.unit) : last.reps + ' reps') + '</p>' : ''}
+ <button class="btn full" data-action="logsets">${icon('dumbbell')} Log sets & weight</button>
  <button class="primary" data-action="done">${icon('check')}${doneToday() + 1 === S.ex.length ? 'Finish workout' : 'Complete exercise'}</button>
  <button class="textbtn" data-action="close">Back to checklist</button>
  </div>`,
@@ -1742,6 +2248,9 @@ function runStreak(account) {
           saveClock();
         }
         break;
+      case 'logsets':
+        logSets(nextExercise(), true);
+        break;
       case 'done':
         completeCurrent();
         break;
@@ -1751,7 +2260,8 @@ function runStreak(account) {
     const b = e.target.closest('button');
     if (!b) return;
     const id = b.closest('.ex').dataset.id;
-    if (b.dataset.d) bump(id, +b.dataset.d);
+    if (b.hasAttribute('data-log')) logSets(S.ex.find((e) => e.id === id));
+    else if (b.dataset.d) bump(id, +b.dataset.d);
     else toggle(id);
   };
   $('#edit').onclick = () => {
@@ -1846,7 +2356,7 @@ function runStreak(account) {
   $('#cx').addEventListener('click', buildEditor);
   $('#sv').addEventListener('click', saveEdit);
   $('#bk').addEventListener('click', async () => {
-    const txt = JSON.stringify({ app: 'workout-streak', v: 2, ex: S.ex, goals: S.goals, days: S.days });
+    const txt = JSON.stringify({ app: 'workout-streak', ...snapshot() });
     try {
       await navigator.clipboard.writeText(txt);
       $('#bt').hidden = true;
@@ -1917,7 +2427,7 @@ function runStreak(account) {
             quick: true,
           };
       }
-      v = { ...v, days, ex: partial ? S.ex : v.ex };
+      v = { ...v, days, ex: partial ? S.ex : v.ex, book: partial ? Training.pack(S.book) : v.book };
     }
     apply(v);
     const now = Date.now();
@@ -1968,7 +2478,7 @@ function runStreak(account) {
   membership();
   $('#gate').hidden = true;
   document.body.classList.remove('locked');
-  account.watch?.(membership, () => note('Couldn’t verify Plus. Your free streak is available.', 1));
+  account.watch?.(membership, () => note('Couldn’t verify Pro. Your free streak is available.', 1));
   const returned = new URL(location.href);
   if (!account.preview && returned.searchParams.has('billing')) {
     const result = returned.searchParams.get('billing');
@@ -1977,7 +2487,7 @@ function runStreak(account) {
       result === 'cancel'
         ? 'Checkout canceled'
         : account.plus
-          ? 'Streak Plus is active'
+          ? 'Streak Pro is active'
           : 'Checking your membership…',
     );
   }
