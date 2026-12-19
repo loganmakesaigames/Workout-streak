@@ -1,53 +1,30 @@
-# Workout streak
+# Streak
 
-A black, phone-first workout tracker. Check off each exercise, and finishing all of them adds a day to your streak. Use + and − to raise your reps as you get stronger.
+[Open Streak on your phone](https://loganmakesaigames.github.io/Workout-streak/)
 
-**Live app:** https://loganmakesaigames.github.io/Workout-streak/
+A mobile workout tracker. Tap the name or the circle to log an exercise, or choose **Start workout** for one exercise at a time. The timer counts down between exercises. Change the interval in **Settings** or turn it off. You can pause, extend or skip a break. The timer keeps its deadline across reloads, but background tabs and locked phones can delay alerts.
 
-## The flame guy
+## Your flame
 
-A buff cartoon flame lives at the top of the Today tab. He sleeps while your streak is at 0, cheers each exercise you check off, pumps a curl when you add a rep, jumps when the day is done, and does his own thing now and then. Tap him to poke him. His arms get a little thicker as your workout total grows.
+Tap the flame to see different reactions. Try adding a rep, checking off an exercise or starting a rest. The palette button changes the flame's colors. Sound starts off. The character, exercise sketches and app icons are drawn with SVG. The main character's expressions, gaze, arms, shoes and flame crest animate independently. The app respects the device's reduced motion setting.
 
-## Install on iPhone
+## Run or update
 
-1. Open the link above in **Safari**.
-2. Tap **Share**, then **Add to Home Screen**.
-3. Open it from the flame icon. It runs full-screen and works offline.
+- For a quick look, open index.html in a browser. No build step or package manager is needed.
+- To update the existing app, keep a copy of your data under **Settings → Backup** first. Host the contents of this folder together at the existing HTTPS address, preserving any customized config.js. Keep the fonts folder in place. The service worker caches the files for offline use after the first online visit.
+- On iPhone, open the hosted address in Safari and use **Share → Add to Home Screen**. On Android, use **Install app** or **Add to Home screen** in the browser.
+- Browser storage is separate across devices, sites and local files. To move workouts, use **Copy backup** in the old copy, then **Restore** in the new one. The existing workout-streak-v1 storage key and v2 backup format are retained. Color, sound and timer preferences stay on this device.
 
-## How the streak works
+## Streak and history
 
-- Each day you finish every exercise counts as one streak day.
-- Rest days don't break the streak. Hit your weekly goal (3 workouts by default, set in Settings) by Sunday, or it resets on Monday.
+Each day you finish the routine adds one to your streak. After the first week, reach your weekly goal by Sunday to carry the streak through Monday. Days off within a successful week are fine. Tap a date in **Today** or **Progress** for details. New logs keep exercise names and notes. Old logs use matching exercise names when available. **Progress** also shows your milestones and the rep history for each exercise.
 
-## Exercise order
+## Source
 
-Exercises are always shown in the order that gets the most out of a workout: power moves first, then big leg lifts, then chest/back and shoulder presses (alternating push and pull), then small muscles like curls and raises, then core, then cardio. The type is detected from the exercise name. If it guesses wrong, change it in **Settings → Exercises**.
-
-## Your data and Google sign-in
-
-- Until `config.js` is filled in, workouts are saved only on the phone. Use **Settings → Backup** to keep a copy.
-- With `config.js` filled in (Firebase project + Google sign-in), the app asks you to sign in with Google and saves your progress to your account in Firestore. On first sign-in, the workouts already on the phone are moved into the account.
-- Sign-in uses a full-page Google redirect, because iPhone home screen apps can't finish a sign-in popup.
-
-Firestore rules used:
-
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{uid}/{doc=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-  }
-}
-```
-
-## Files
-
-| File | What it is |
-| --- | --- |
-| `index.html` | The whole app: layout, styles and logic |
-| `config.js` | Firebase and Google sign-in settings |
-| `manifest.webmanifest` | App name, icon and full-screen setting for the home screen |
-| `sw.js` | Service worker that keeps the app working offline |
-| `icon-*.png` | Home screen icons |
+- index.html and styles.css contain the layout and appearance.
+- flame.js contains the original vector artwork and color palettes. The motion controller is in app.js.
+- moves.js contains the exercise illustrations.
+- app.js handles the workout, timer, history, preferences and data.
+- manifest.webmanifest, sw.js and icon files make up the installable web app.
+- The supplied config.js has sign-in disabled. Google and Firebase integration remains optional. No hosted service is required for local tracking.
+- Bundled fonts are DM Sans and Barlow Condensed, licensed under the SIL Open Font License. Interface icons use Lucide. License files are included.

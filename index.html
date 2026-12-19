@@ -1,859 +1,549 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Workout streak</title>
-<meta name="claude:search" content="A sleek black workout tracker app with a day streak and a buff cartoon flame mascot with arms, legs and a cute face who flexes, waves, cheers and sleeps depending on your workouts. Tick off each exercise; finishing all of them adds a day to the streak, and plus and minus buttons raise reps over time. Exercises are ordered automatically: big lifts first, small muscles next, core last. Tabs for today's checklist, progress (12-week history and rep trends) and settings (weekly goal, editing exercises, backup). Like a habit tracker or streak app with a pet character.">
-<meta name="theme-color" content="#000000">
-<!--pwa-->
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-180.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Streak">
-<script src="config.js"></script>
-<!--/pwa-->
-<style>
-:root{color-scheme:dark;--bg:#000;--card:#0e0e10;--card2:#1c1c1e;--line:rgba(255,255,255,.08);--ink:#f5f5f7;--mute:#8e8e93;--hot:#ff4d2e;--hot2:#ff8a3d;--grad:linear-gradient(135deg,#ff3b30,#ff8a3d);--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;--round:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,"Segoe UI",sans-serif}
-*{box-sizing:border-box;min-width:0}
-html{background:#000}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
-button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
-input,textarea,select{font:inherit;font-size:16px;color:inherit}
-:focus-visible{outline:2px solid var(--hot2);outline-offset:2px}
-h1,h2{margin:0;letter-spacing:-.02em}
-.app{max-width:560px;margin:0 auto;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
-.sh{display:flex;align-items:baseline;gap:12px;margin:28px 2px 0}
-.sh h2{font-size:22px;font-weight:700}
-.wait .act{pointer-events:none;opacity:.4}
-.vin{animation:vin .28s ease-out}
-@keyframes vin{from{opacity:0;transform:translateY(8px)}}
-[hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body class="wait">
-<div class="app">
-
-<style>
-.hd{padding:6px 2px 16px}
-.hd p{margin:0;color:var(--mute);font-size:15px;font-weight:600}
-.hd h1{font-size:34px;font-weight:800;line-height:1.1;margin-top:2px}
-#inst{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:10px 8px 10px 14px;border-radius:16px;background:var(--card2);font-size:15px}
-#inst span{flex:1}
-#inst button{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--mute)}
-</style>
-<header class="hd"><p id="date"></p><h1 id="title">Today</h1></header>
-<div id="inst" hidden><span id="instt"></span><button id="instx" type="button" aria-label="Dismiss"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
-
-<style>
-.hero{position:relative;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:10px;padding:12px 16px 18px 6px;border-radius:28px;border:1px solid var(--line);background:radial-gradient(70% 80% at 22% 45%,rgba(255,77,46,.2),transparent 65%),var(--card)}
-.hero.cold{background:var(--card)}
-.embers{position:absolute;inset:0;pointer-events:none}
-.embers i{position:absolute;bottom:22%;width:4px;height:4px;border-radius:50%;background:#ffb347;opacity:0;animation:rise 4s linear infinite}
-@keyframes rise{0%{transform:translate(0,0);opacity:0}15%{opacity:.9}100%{transform:translate(var(--dx),-150px);opacity:0}}
-.hero.cold .embers{display:none}
-.mwrap{position:relative;display:block;width:clamp(122px,37vw,160px);border-radius:24px}
-.guy{display:block;width:100%;overflow:visible;transform:scale(var(--s,1));transform-origin:50% 100%;transition:transform .5s}
-.guy .o{fill:#6b170a;stroke:#6b170a;stroke-width:4.4;stroke-linejoin:round}
-.guy .f{fill:url(#ga)}
-.guy .fo{fill:url(#go);stroke:#6b170a;stroke-width:2.2;stroke-linejoin:round}
-.guy .fi{fill:url(#gi)}
-.guy .hl{fill:none;stroke:#ffc98a;stroke-width:2.2;stroke-linecap:round;opacity:.8}
-.guy .eo ellipse,.guy .mo,.guy .mz{fill:#2b0e06}
-.guy .sh{fill:#fff}
-.guy .ej,.guy .es,.guy .ms,.guy .eb{fill:none;stroke:#2b0e06;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.guy .bl{fill:#ff5d73;opacity:.55}
-.guy .zz text{font:800 18px ui-rounded,system-ui,sans-serif;fill:#c7c7cc}
-.guy .ej,.guy .es,.guy .mo,.guy .mz,.guy .eb,.guy .zz{display:none}
-.guy.joy .eo,.guy.joy .ms,.guy.sleep .eo,.guy.sleep .ms{display:none}
-.guy.joy .ej,.guy.joy .mo,.guy.sleep .es,.guy.sleep .mz,.guy.sleep .zz,.guy.p-flex .eb{display:inline}
-.guy.cold .fo{fill:url(#gco)}.guy.cold .fi{fill:url(#gci)}.guy.cold .f{fill:url(#gca)}.guy.cold .glow{opacity:0}.guy.cold .hl{opacity:.2}
-.guy .glow{transition:opacity .6s}
-.guy .all,.guy .up,.guy .ua,.guy .fa,.guy .uap,.guy .zz text{transform-box:view-box}
-.guy .ua,.guy .fa{transform-origin:0 0;transition:transform .32s cubic-bezier(.3,1.35,.5,1)}
-.guy .uap{transform-origin:0 0;transform:scaleY(var(--b,1))}
-.guy .ua{transform:rotate(55deg)}.guy .fa{transform:rotate(115deg)}
-.guy.p-flex .ua{transform:rotate(-12deg)}.guy.p-flex .fa{transform:rotate(2deg)}
-.guy.p-wave .r .ua{transform:rotate(-40deg)}.guy.p-wave .r .fa{transform:rotate(40deg);animation:wave .45s ease-in-out 3 .2s}
-.guy.p-pump .r .ua{transform:rotate(60deg)}.guy.p-pump .r .fa{transform:rotate(110deg);animation:pump .42s ease-in-out 2}
-@keyframes wave{50%{transform:rotate(75deg)}}
-@keyframes pump{50%{transform:rotate(-55deg)}}
-.guy .up{transform-origin:100px 190px;animation:sway 3.4s ease-in-out infinite}
-@keyframes sway{25%{transform:skewX(-2deg) scaleY(1.015)}75%{transform:skewX(2deg) scaleY(.99)}}
-.guy.cold .up{animation-duration:5s}
-.guy .eo{transform-box:fill-box;transform-origin:center;animation:blink 4.8s infinite}
-@keyframes blink{0%,93%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
-.guy .zz text{animation:zz 2.4s ease-in-out infinite}.guy .zz text+text{animation-delay:.7s}
-@keyframes zz{0%{transform:translate(0,6px);opacity:0}40%{opacity:1}100%{transform:translate(6px,-8px);opacity:0}}
-.guy .all{transform-origin:100px 198px}
-.guy.a-hop .all{animation:hop .5s cubic-bezier(.3,.7,.4,1)}
-.guy.a-jump .all{animation:jump .7s cubic-bezier(.3,.7,.4,1) 2}
-@keyframes hop{20%{transform:scale(1.06,.9)}50%{transform:translateY(-14px) scale(.96,1.05)}80%{transform:scale(1.03,.96)}}
-@keyframes jump{15%{transform:scale(1.08,.88)}45%{transform:translateY(-30px) scale(.94,1.08)}75%{transform:scale(1.06,.92)}}
-.hr{position:relative}
-#say{position:relative;display:inline-block;margin:0 0 10px;padding:8px 12px;border-radius:16px;background:var(--card2);font-size:14px;line-height:1.3;font-weight:600;transform-origin:0 60%}
-#say::before{content:"";position:absolute;left:-6px;top:13px;border:6px solid transparent;border-right-color:var(--card2);border-left:0}
-#say.pop{animation:bpop .35s cubic-bezier(.3,1.5,.5,1)}
-@keyframes bpop{from{transform:scale(.6);opacity:0}}
-#num{font:800 68px/.88 var(--round);letter-spacing:-.04em;font-variant-numeric:tabular-nums;transform-origin:0 70%}
-#num.pop{animation:numpop .5s cubic-bezier(.3,1.5,.5,1)}
-@keyframes numpop{30%{transform:scale(1.28);color:var(--hot2)}}
-.lbl{font-size:17px;font-weight:600;margin-top:6px}
-#meta{font-size:14px;color:var(--mute)}
-#wk{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:14px 0 0 10px}
-.d{display:grid;justify-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mute)}
-.d i{width:min(36px,100%);aspect-ratio:1;border-radius:50%;background:var(--card2);display:grid;place-items:center;color:#fff}
-.in .d i{animation:dotin .45s cubic-bezier(.3,1.5,.5,1) backwards;animation-delay:calc(var(--n)*45ms)}
-@keyframes dotin{from{transform:scale(.3);opacity:0}}
-.d.done i{background:var(--grad)}
-.d.now{color:var(--ink)}.d.now i{box-shadow:inset 0 0 0 2px var(--ink)}.d.now.done i{box-shadow:0 0 0 2px var(--ink)}
-.d.now:not(.done) i{animation:pulse 2.2s ease-in-out infinite}
-@keyframes pulse{50%{box-shadow:inset 0 0 0 2px var(--ink),0 0 0 6px rgba(255,138,61,.22)}}
-.d.fut i{background:none;box-shadow:inset 0 0 0 1.5px #2c2c2e}
-#msg{grid-column:1/-1;margin:12px 0 0 10px;font-size:15px;color:#c7c7cc}
-.sh span{margin-left:auto;color:var(--mute);font-weight:600;font-variant-numeric:tabular-nums}
-.bar{height:6px;border-radius:6px;background:var(--card2);margin:10px 2px 0;overflow:hidden}
-.bar i{display:block;height:100%;width:0;border-radius:inherit;background:var(--grad);transition:width .45s cubic-bezier(.3,1.2,.5,1)}
-.bar.full i{background:linear-gradient(90deg,#ff3b30,#ff8a3d,#ffd08a,#ff8a3d,#ff3b30);background-size:200% 100%;animation:shim 1.8s linear infinite}
-@keyframes shim{to{background-position:-200% 0}}
-#why{margin:8px 2px 0;font-size:13px;color:var(--mute)}
-#note{margin:10px 2px 0;font-size:14px;color:var(--mute)}
-#note:empty{display:none}
-#list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
-.ex{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:7px 9px 7px 7px;border-radius:22px;background:var(--card);border:1px solid var(--line);transition:border-color .2s,background .3s}
-.ex.on{border-color:rgba(255,77,46,.45);background:#120c0b}
-.ex.pop{animation:rowpop .35s ease-out}
-@keyframes rowpop{40%{transform:scale(1.025)}}
-.tick{display:flex;align-items:center;gap:12px;min-height:56px;padding:4px;border-radius:16px;text-align:left;user-select:none;-webkit-user-select:none}
-.box{position:relative;width:34px;height:34px;flex:none;border-radius:50%;box-shadow:inset 0 0 0 2px #3a3a3c;display:grid;place-items:center;color:transparent;transition:transform .15s}
-.on .box{background:var(--grad);box-shadow:none;color:#fff}
-.tick:active .box{transform:scale(.86)}
-.spark{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--hot2);pointer-events:none;animation:spark .55s ease-out forwards}
-@keyframes spark{to{transform:rotate(var(--a)) translateX(30px) scale(.2);opacity:0}}
-.nm{display:block;font-size:17px;font-weight:600;line-height:1.25;letter-spacing:-.01em}
-.sub{display:block;font-size:14px;line-height:1.3;color:var(--mute)}
-.sub:empty{display:none}
-.sub em{font-style:normal;font-weight:600;color:var(--hot2)}
-.rep{display:flex;align-items:center;gap:4px;user-select:none;-webkit-user-select:none}
-.pm{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--card2);transition:transform .1s}
-.pm.plus{background:var(--ink);color:#000}
-.pm:active{transform:scale(.88)}
-.n{position:relative;min-width:42px;text-align:center;line-height:1}
-.n b{display:block;font:700 26px/1 var(--round);font-variant-numeric:tabular-nums}
-.n b.bump{animation:nb .32s cubic-bezier(.3,1.6,.5,1)}
-@keyframes nb{40%{transform:scale(1.35)}}
-.n small{font-size:13px;color:var(--mute)}
-.fl{position:absolute;left:50%;top:-8px;font-style:normal;font-weight:800;font-size:15px;color:var(--hot2);pointer-events:none;transform:translateX(-50%);animation:floatup .75s ease-out forwards}
-.fl.dn{color:var(--mute)}
-@keyframes floatup{to{transform:translate(-50%,-24px);opacity:0}}
-.lnk{color:var(--hot2);font-weight:600;min-height:44px}
-#newhint{margin:12px 2px 0;font-size:14px;color:var(--mute)}
-</style>
-<section id="v-today">
- <div class="hero cold" id="hero">
-  <div class="embers" id="embers" aria-hidden="true"></div>
-  <button class="mwrap" id="poke" type="button" aria-label="Poke your flame buddy">
-<svg class="guy cold sleep" id="guy" viewBox="0 0 200 212" aria-hidden="true">
- <defs>
-  <radialGradient id="gl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff4d2e" stop-opacity=".45"/><stop offset="1" stop-color="#ff4d2e" stop-opacity="0"/></radialGradient>
-  <linearGradient id="go" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff3b30"/><stop offset="1" stop-color="#ff9a3c"/></linearGradient>
-  <linearGradient id="gi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#ffe7b3"/></linearGradient>
-  <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0421f"/><stop offset="1" stop-color="#ff8436"/></linearGradient>
-  <linearGradient id="gco" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5c1c12"/><stop offset="1" stop-color="#9a3f1e"/></linearGradient>
-  <linearGradient id="gci" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a14d24"/><stop offset="1" stop-color="#cf8240"/></linearGradient>
-  <linearGradient id="gca" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a1b10"/><stop offset="1" stop-color="#83351b"/></linearGradient>
- </defs>
- <ellipse class="glow" cx="100" cy="118" rx="98" ry="88" fill="url(#gl)"/>
- <ellipse cx="100" cy="198" rx="42" ry="5.5" fill="#000" opacity=".4"/>
- <g class="all">
-  <g class="legs"><path class="o" d="M79 134C77.5 148 78.5 162 80.5 175C81.5 180 89.5 180 90.5 175C92.5 162 95 148 96.5 136Z"/><path class="o" d="M92 182C92 188 86.5 190.5 79 190.5C71 190.5 67.5 188 68 184.5C68.5 180.5 74 178.5 80.5 178.5C87 178.5 92 179 92 182Z"/><g transform="translate(200 0) scale(-1 1)"><path class="o" d="M79 134C77.5 148 78.5 162 80.5 175C81.5 180 89.5 180 90.5 175C92.5 162 95 148 96.5 136Z"/><path class="o" d="M92 182C92 188 86.5 190.5 79 190.5C71 190.5 67.5 188 68 184.5C68.5 180.5 74 178.5 80.5 178.5C87 178.5 92 179 92 182Z"/></g><path class="f" d="M79 134C77.5 148 78.5 162 80.5 175C81.5 180 89.5 180 90.5 175C92.5 162 95 148 96.5 136Z"/><path class="f" d="M92 182C92 188 86.5 190.5 79 190.5C71 190.5 67.5 188 68 184.5C68.5 180.5 74 178.5 80.5 178.5C87 178.5 92 179 92 182Z"/><g transform="translate(200 0) scale(-1 1)"><path class="f" d="M79 134C77.5 148 78.5 162 80.5 175C81.5 180 89.5 180 90.5 175C92.5 162 95 148 96.5 136Z"/><path class="f" d="M92 182C92 188 86.5 190.5 79 190.5C71 190.5 67.5 188 68 184.5C68.5 180.5 74 178.5 80.5 178.5C87 178.5 92 179 92 182Z"/></g></g>
-  <g class="up">
-   <g class="arms"><g class="arm l" transform="translate(200 0) scale(-1 1)"><g transform="translate(127 100)"><g class="ua"><g class="uap"><path class="o" d="M-6 -8.5C2 -11 8 -16.5 16 -18.5C24 -20.5 32 -16 36.5 -8.5C39.5 -3 39.5 3.5 36 7.5C30 11.5 18 11 8 10.5C2 10 -3 10 -6 9.5Z"/></g><g transform="translate(34 0)"><g class="fa"><path class="o" d="M-8 3C-10.5 -6 -9 -16 -5.6 -25.5C-3 -28 3 -28 5.6 -25.5C8.5 -17 10 -7 8 3C5 7.5 -5 7.5 -8 3Z"/><circle class="o" cx="0" cy="-30" r="8.8"/><ellipse class="o" cx="-6.5" cy="-26" rx="4" ry="3.2"/></g></g></g></g></g><g class="arm r"><g transform="translate(127 100)"><g class="ua"><g class="uap"><path class="o" d="M-6 -8.5C2 -11 8 -16.5 16 -18.5C24 -20.5 32 -16 36.5 -8.5C39.5 -3 39.5 3.5 36 7.5C30 11.5 18 11 8 10.5C2 10 -3 10 -6 9.5Z"/></g><g transform="translate(34 0)"><g class="fa"><path class="o" d="M-8 3C-10.5 -6 -9 -16 -5.6 -25.5C-3 -28 3 -28 5.6 -25.5C8.5 -17 10 -7 8 3C5 7.5 -5 7.5 -8 3Z"/><circle class="o" cx="0" cy="-30" r="8.8"/><ellipse class="o" cx="-6.5" cy="-26" rx="4" ry="3.2"/></g></g></g></g></g><g class="arm l" transform="translate(200 0) scale(-1 1)"><g transform="translate(127 100)"><g class="ua"><g class="uap"><path class="f" d="M-6 -8.5C2 -11 8 -16.5 16 -18.5C24 -20.5 32 -16 36.5 -8.5C39.5 -3 39.5 3.5 36 7.5C30 11.5 18 11 8 10.5C2 10 -3 10 -6 9.5Z"/><path class="hl" d="M7 -13.5C12 -17 19 -17.5 24 -15.5"/></g><g transform="translate(34 0)"><g class="fa"><path class="f" d="M-8 3C-10.5 -6 -9 -16 -5.6 -25.5C-3 -28 3 -28 5.6 -25.5C8.5 -17 10 -7 8 3C5 7.5 -5 7.5 -8 3Z"/><circle class="f" cx="0" cy="-30" r="8.8"/><ellipse class="f" cx="-6.5" cy="-26" rx="4" ry="3.2"/></g></g></g></g></g><g class="arm r"><g transform="translate(127 100)"><g class="ua"><g class="uap"><path class="f" d="M-6 -8.5C2 -11 8 -16.5 16 -18.5C24 -20.5 32 -16 36.5 -8.5C39.5 -3 39.5 3.5 36 7.5C30 11.5 18 11 8 10.5C2 10 -3 10 -6 9.5Z"/><path class="hl" d="M7 -13.5C12 -17 19 -17.5 24 -15.5"/></g><g transform="translate(34 0)"><g class="fa"><path class="f" d="M-8 3C-10.5 -6 -9 -16 -5.6 -25.5C-3 -28 3 -28 5.6 -25.5C8.5 -17 10 -7 8 3C5 7.5 -5 7.5 -8 3Z"/><circle class="f" cx="0" cy="-30" r="8.8"/><ellipse class="f" cx="-6.5" cy="-26" rx="4" ry="3.2"/></g></g></g></g></g></g>
-   <g transform="translate(46 20) scale(1.06)"><path class="fo" d="M52 2C56 24 74 34 82 54C90 74 86 104 70 118C62 125 56 128 50 128C30 128 14 112 14 90C14 74 22 62 30 52C30 64 34 72 42 76C38 56 40 30 52 2Z"/><path class="fi" d="M52 46C56 62 70 72 70 92C70 108 62 118 50 118C38 118 30 108 30 96C30 84 38 78 42 70C44 80 46 84 50 86C48 72 48 60 52 46Z"/></g>
-   <g class="face">
-    <path class="eb" d="M83 99L95 103M117 99L105 103"/>
-    <g class="eo"><ellipse cx="90" cy="112" rx="6.2" ry="8.2"/><ellipse cx="110" cy="112" rx="6.2" ry="8.2"/><circle class="sh" cx="92.4" cy="108.5" r="2.4"/><circle class="sh" cx="112.4" cy="108.5" r="2.4"/></g>
-    <path class="ej" d="M84 113Q90 105 96 113M104 113Q110 105 116 113"/>
-    <path class="es" d="M84 112Q90 116 96 112M104 112Q110 116 116 112"/>
-    <ellipse class="bl" cx="80" cy="123" rx="5.5" ry="3.4"/><ellipse class="bl" cx="120" cy="123" rx="5.5" ry="3.4"/>
-    <path class="ms" d="M94.5 122Q100 128.5 105.5 122"/>
-    <path class="mo" d="M92.5 121Q100 135 107.5 121Z"/>
-    <ellipse class="mz" cx="100" cy="124" rx="2.6" ry="3"/>
-   </g>
-  </g>
-  <g class="zz"><text x="132" y="62">z</text><text x="146" y="44">z</text></g>
- </g>
-</svg>
-  </button>
-  <div class="hr">
-   <p id="say" aria-live="polite">Hey!</p>
-   <div id="num">0</div><div class="lbl">day streak</div><div id="meta"></div>
-  </div>
-  <div id="wk" aria-label="This week"></div>
-  <p id="msg"></p>
- </div>
- <div class="sh"><h2>Exercises</h2><span id="cnt"></span></div>
- <div class="bar" id="bar"><i></i></div>
- <p id="why">Auto-ordered: big lifts first, small muscles next, core last.</p>
- <p id="note" role="status"></p>
- <ul id="list"></ul>
- <p id="newhint" hidden>Moving from another copy of the app? <button class="lnk" id="gorestore" type="button">Restore a backup</button></p>
-</section>
-
-<style>
-.view>.sh:first-child{margin-top:4px}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:22px;background:var(--card);border:1px solid var(--line)}
-.stats div{padding:16px 10px 14px;text-align:center}
-.stats div+div{border-left:1px solid var(--line)}
-.stats b{display:block;font:800 34px/1.05 var(--round);font-variant-numeric:tabular-nums}
-.stats b.hot{color:var(--hot2)}
-.stats span{font-size:13px;color:var(--mute)}
-#grid{display:grid;grid-template-columns:20px repeat(12,minmax(0,1fr));grid-template-rows:auto repeat(7,auto);grid-auto-flow:column;gap:4px;margin:12px 2px 0}
-#grid span{font-size:13px;line-height:1.2;color:var(--mute);white-space:nowrap}
-#grid i{aspect-ratio:1;border-radius:6px;background:#161618}
-#grid i.p{background:#5c2414}
-#grid i.c{background:var(--grad)}
-#grid i.f{background:none;box-shadow:inset 0 0 0 1px #232326}
-#grid i.t{box-shadow:0 0 0 2px var(--ink)}
-#tot{margin:10px 2px 0;font-size:14px;color:var(--mute)}
-#tot:empty{display:none}
-#trend{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
-#trend li{display:grid;grid-template-columns:minmax(0,1fr) 88px 44px;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
-#trend svg{display:block;width:100%;height:30px;overflow:visible}
-#trend .tw{font-size:13px;line-height:1.2;color:var(--mute)}
-#trend b{text-align:right;font:700 17px var(--round);color:var(--mute)}
-#trend b.up{color:var(--hot2)}
-</style>
-<section class="view" id="v-prog" hidden>
- <div class="stats"><div><b class="hot" id="s1">0</b><span>Current streak</span></div><div><b id="s2">0</b><span>Best streak</span></div><div><b id="s3">0</b><span>Workouts</span></div></div>
- <div class="sh"><h2>Last 12 weeks</h2></div>
- <div id="grid" role="img" aria-label="Workout history for the last 12 weeks"></div>
- <p id="tot"></p>
- <div class="sh"><h2>Reps over time</h2></div>
- <ul id="trend"></ul>
-</section>
-
-<style>
-.card{margin-top:12px;padding:16px;border-radius:22px;background:var(--card);border:1px solid var(--line)}
-.gc{display:flex;align-items:center;gap:12px}
-.gc div{flex:1;text-align:center}
-#gv{display:block;font:800 44px/1 var(--round)}
-.gc span,.fine{font-size:14px;color:var(--mute)}
-.fine{margin:12px 2px 0}
-#ed{display:grid;gap:8px;margin-top:12px}
-.er{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) 72px 44px;gap:8px;padding:10px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
-.er .en{grid-column:1/3}
-.er input,.er select,textarea{width:100%;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #2c2c2e;background:#000}
-.er .eo{grid-column:1/2}
-.er select{grid-column:2/5;padding:0 6px}
-.er .pm{color:var(--mute)}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.btn{min-height:44px;padding:0 18px;border-radius:999px;background:var(--card2);font-weight:600}
-.btn.pri{background:var(--ink);color:#000}
-.btn.grow{flex:1}
-#who{margin:0;font-size:15px}
-textarea{display:block;margin-top:12px;min-height:110px;padding:10px 12px;resize:vertical;font-size:14px}
-</style>
-<section class="view" id="v-set" hidden>
- <div class="sh"><h2>Weekly goal</h2></div>
- <div class="card">
-  <div class="gc">
-   <button class="pm act" id="gm" type="button" aria-label="Lower weekly goal"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></button>
-   <div><b id="gv">3</b><span>workouts a week</span></div>
-   <button class="pm plus act" id="gp" type="button" aria-label="Raise weekly goal"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 12h12M12 6v12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></button>
-  </div>
- </div>
- <p class="fine">Rest days never break your streak. Hit your weekly goal by Sunday or it resets on Monday.</p>
- <div class="sh"><h2>Exercises</h2></div>
- <p class="fine">Add or edit exercises and the app puts them in the best order. The type is picked from the name; change it if it guessed wrong.</p>
- <div id="ed"></div>
- <div class="row"><button class="btn act" id="add" type="button">Add exercise</button></div>
- <div class="row" id="eb" hidden><button class="btn grow" id="cx" type="button">Cancel</button><button class="btn pri grow act" id="sv" type="button">Save changes</button></div>
- <div id="accw" hidden>
-  <div class="sh"><h2>Account</h2></div>
-  <div class="card"><p id="who"></p><div class="row"><button class="btn pri" id="signin" type="button">Sign in with Google</button><button class="btn" id="signout" type="button">Sign out</button></div></div>
- </div>
- <div class="sh"><h2>Backup</h2></div>
- <p class="fine" id="where"></p>
- <div class="row"><button class="btn act" id="bk" type="button">Copy backup</button><button class="btn act" id="rs" type="button">Restore</button></div>
- <textarea id="bt" readonly hidden aria-label="Backup text"></textarea>
- <div id="rw" hidden><textarea id="rt" aria-label="Paste a backup" placeholder="Paste a backup here"></textarea><div class="row"><button class="btn" id="rpaste" type="button">Paste from clipboard</button><button class="btn pri" id="rgo" type="button">Restore this backup</button></div></div>
-</section>
-
-</div>
-
-<style>
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px max(12px,calc((100% - 560px)/2)) calc(4px + env(safe-area-inset-bottom,0px));background:rgba(12,12,13,.86);-webkit-backdrop-filter:saturate(160%) blur(18px);backdrop-filter:saturate(160%) blur(18px);border-top:1px solid var(--line)}
-.tb{display:grid;justify-items:center;gap:2px;min-height:50px;padding-top:4px;font-size:13px;font-weight:600;color:var(--mute)}
-.tb svg{width:26px;height:26px;transition:transform .2s}
-.tb.on{color:var(--ink)}
-.tb.on svg{color:var(--hot2);transform:translateY(-1px) scale(1.08)}
-#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:35;max-width:calc(100% - 32px);padding:10px 16px;border-radius:999px;background:var(--ink);color:#000;font-size:15px;font-weight:600;text-align:center}
-</style>
-<nav class="tabs" aria-label="Sections">
- <button class="tb on" type="button" data-v="today" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5C12.7 5.9 15.7 7.6 17.2 10.7C18.9 14.3 17.9 19.8 12.2 21.3C7.2 22.5 4.3 18.9 5 14.9C5.4 12.6 6.8 11.1 8.1 10C8.2 11.8 8.9 13 10.2 13.6C9.6 9.8 10.5 6 12 2.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Today</span></button>
- <button class="tb" type="button" data-v="prog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20V9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Progress</span></button>
- <button class="tb" type="button" data-v="set"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.6"/><circle cx="10" cy="17" r="2.6"/></g></svg><span>Settings</span></button>
-</nav>
-<div id="toast" role="status" hidden></div>
-
-<style>
-#win{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.86)}
-.wc{width:min(340px,100%);padding:26px 24px 24px;border-radius:32px;text-align:center;border:1px solid var(--line);background:radial-gradient(80% 60% at 50% 30%,rgba(255,77,46,.3),transparent 70%),var(--card);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
-@keyframes pop{from{transform:scale(.7);opacity:0}}
-.wc .guy,#gate .guy{width:150px;margin:0 auto}
-.wc .guy .all{animation:jump .8s cubic-bezier(.3,.7,.4,1) infinite}
-#gate .guy.p-wave .r .fa{animation-iteration-count:infinite}
-#wn{display:block;font:800 84px/.9 var(--round);letter-spacing:-.04em;margin-top:4px}
-.wc p{margin:2px 0 0;font-size:20px;font-weight:700}
-.wc small{display:block;margin:6px 0 20px;font-size:15px;color:var(--mute)}
-#wok{min-height:48px;padding:0 36px;border-radius:999px;background:var(--ink);color:#000;font-weight:700}
-.cf{position:fixed;top:-16px;width:7px;height:13px;border-radius:2px;pointer-events:none;animation:fall 1.9s cubic-bezier(.3,.5,.6,1) forwards}
-@keyframes fall{to{transform:translate(var(--x),110vh) rotate(var(--r))}}
-#gate{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top,0px)) 24px max(24px,env(safe-area-inset-bottom,0px));background:radial-gradient(70% 45% at 50% 32%,rgba(255,77,46,.2),transparent 70%),#000;text-align:center}
-.gi{width:min(360px,100%)}
-#gate h1{font-size:34px;font-weight:800;margin-top:12px}
-#gate p{margin:10px 0 0;color:var(--mute)}
-#gmsg{color:#ff8a7a!important}
-#gmsg:empty{display:none}
-#gbtn{width:100%;min-height:52px;margin-top:26px;border-radius:999px;background:var(--ink);color:#000;font-size:17px;font-weight:700}
-#gbtn:disabled{opacity:.6}
-#gskip{min-height:44px;margin-top:10px;color:var(--mute);font-weight:600}
-</style>
-<div id="win" hidden>
- <div class="wc" role="dialog" aria-modal="true" aria-labelledby="wt">
-  <div id="wguy"></div>
-  <b id="wn">1</b>
-  <p id="wt">day streak</p>
-  <small>Every exercise done today.</small>
-  <button id="wok" type="button">Nice</button>
- </div>
-</div>
-<div id="gate" hidden>
- <div class="gi">
-  <div id="gguy"></div>
-  <h1>Workout streak</h1>
-  <p>Sign in with Google so your streak and reps are saved to your account.</p>
-  <p id="gnote" hidden>The workouts already on this phone will move into your account.</p>
-  <p id="gmsg" role="alert"></p>
-  <button id="gbtn" type="button">Continue with Google</button>
-  <button id="gskip" type="button" hidden>Use without signing in for now</button>
- </div>
-</div>
-
-<script>
-{
-const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const pad=n=>String(n).padStart(2,'0');
-const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
-const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
-const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
-const mon=d=>add(d,-((d.getDay()+6)%7));
-const tk=()=>key(new Date());
-const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-const pick=a=>a[Math.floor(Math.random()*a.length)];
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ico=p=>`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${p}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const CHECK=ico('M5 12.5l4.5 4.5L19 7.5'),MINUS=ico('M6 12h12'),PLUS=ico('M6 12h12M12 6v12'),CROSS=ico('M7 7l10 10M17 7L7 17');
-const DAYS=['M','T','W','T','F','S','S'];
-const TITLES={today:'Today',prog:'Progress',set:'Settings'};
-const LS='workout-streak-v1',DAYKEY=/^\d{4}-\d\d-\d\d$/;
-// Inside Claude the page runs in a frame and saves to the Claude account. On its own (the home screen app)
-// it saves on the phone, and with config.js filled in, to the person's Google account through Firebase.
-const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
-const standalone=!framed&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches);
-const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const CFG=window.STREAK_CONFIG||{};
-const cloudOn=!framed&&!!(CFG.firebase&&CFG.firebase.apiKey&&CFG.googleClientId);
-const FBV='https://www.gstatic.com/firebasejs/13.4.0/';
-
-// Exercise order: power moves while fresh, then big lower-body lifts, then upper-body compounds
-// (chest and back before shoulders, alternating push and pull), then small muscles, core, cardio last.
-// [label, group, size within group, movement pattern]
-const TYPES={power:['Power',0,0,'power'],legs:['Legs',1,0,'legs'],push:['Push',2,0,'push'],pull:['Pull',2,0,'pull'],shoulders:['Shoulders',2,1,'push'],other:['Other',3,0,'other'],iso:['Isolation',4,0,'iso'],core:['Core',5,0,'core'],cardio:['Cardio',6,0,'cardio']};
-const RULES=[
- ['power',/\b(box jumps?|jump squats?|squat jumps?|broad jumps?|tuck jumps?|jumping lunges?|plyo\w*|clap push[- ]?ups?|explosive|power cleans?|cleans?|snatch\w*|ball slams?|slams?|med(icine)? ball|kettlebell swings?|kb swings?|swings?|skaters?)\b/],
- ['core',/\b(sit[- ]?ups?|crunch\w*|planks?|leg raises?|knee raises?|flutter kicks?|russian twists?|mountain climbers?|dead ?bugs?|v[- ]?ups?|hollow\w*|ab wheel|roll[- ]?outs?|toe touch\w*|bird ?dogs?|supermans?|abs?|core|obliques?|side bends?|l[- ]?sits?)\b/],
- ['shoulders',/\b(shoulder press\w*|overhead press\w*|ohp|military press\w*|arnold\w*|push press\w*|pike push[- ]?ups?|handstand\w*)\b/],
- ['iso',/\b(curls?|hammer\w*|concentration|preacher|triceps?|skull ?crushers?|kickbacks?|extensions?|lateral raises?|side raises?|front raises?|rear delts?|reverse fl(y|ies|yes)|fl(y|ies|yes)|raises?|shrugs?|calf|calves|wrists?|forearms?|pullovers?|wall sits?)\b/],
- ['pull',/\b(rows?|pull[- ]?ups?|chin[- ]?ups?|pull ?downs?|lat pull\w*|face pulls?|renegade\w*)\b/],
- ['legs',/\b(squats?|deadlifts?|rdls?|romanian|lunges?|step[- ]?ups?|hip thrusts?|glute bridges?|bridges?|good mornings?|thrusters?|leg press\w*|pistols?|bulgarian|sumo|goblet)\b/],
- ['push',/\b(push[- ]?ups?|press[- ]?ups?|bench\w*|floor press\w*|chest press\w*|dips?|press\w*)\b/],
- ['cardio',/\b(run\w*|jog\w*|sprints?|jumping jacks?|jump ?rope|skipping|high knees|burpees?|bike|biking|cycling|cardio|stairs?|walk\w*|swim\w*|elliptical|treadmill)\b/]
-];
-const detect=n=>{const s=String(n).toLowerCase();for(const[t,r]of RULES)if(r.test(s))return t;return'other'};
-const typeOf=e=>e.type&&e.type!=='auto'&&TYPES[e.type]?e.type:detect(e.name);
-function order(list){
- const items=list.map((e,i)=>{const T=TYPES[typeOf(e)];return{e,i,g:T[1],s:T[2],p:T[3]}}).sort((a,b)=>a.g-b.g||a.s-b.s||a.i-b.i);
- const out=[];
- while(items.length){
-  let j=0;const prev=out.length?out[out.length-1].p:'';
-  if(items[0].p===prev){const k=items.findIndex(x=>x.g===items[0].g&&x.p!==prev);if(k>0)j=k}
-  out.push(items.splice(j,1)[0]);
- }
- return out.map(x=>x.e);
-}
-
-// Logan's routine: the starting point until he changes it
-const DEF=[['squat','Goblet squats','25 lb',20],['curl','Bicep curls','each arm',20],['press','Shoulder presses','',20],['push','Push-ups','',10],['sit','Sit-ups','',20]]
- .map(([id,name,note,reps])=>({id,name,note,reps,start:reps,type:'auto'}));
-const fresh=()=>DEF.map(e=>({...e}));
-const S={ex:fresh(),goals:[{from:'',goal:3}],days:{},pu:0,ready:false,mode:'off',uid:null,email:'',mirrorUid:null};
-const Q={},CT={};
-let planRef=null,daysCol=null,FB=null,shown=tk(),timer=0,lt=0,dirty=false,tt=0,firstPaint=true;
-
-const note=(m,e)=>{const n=$('#note');n.textContent=m;n.dataset.err=e?'1':''};
-const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true},2800)};
-const goalFor=wk=>{let g=3;for(const e of S.goals)if(e.from<=wk)g=e.goal;return g};
-const cleanDay=(k,d)=>({date:k,done:{...d.done},complete:!!d.complete,u:+d.u||0});
-
-function apply(v){
- if(Array.isArray(v.ex)){const ex=v.ex.filter(e=>e&&e.id&&e.name).map(e=>({id:String(e.id).slice(0,40),name:String(e.name).slice(0,40),note:String(e.note||'').slice(0,40),reps:clamp(Math.round(+e.reps)||1,1,999),start:clamp(Math.round(+e.start)||Math.round(+e.reps)||1,1,999),type:TYPES[e.type]?e.type:'auto'}));if(ex.length)S.ex=ex}
- if(Array.isArray(v.goals)&&v.goals.length)S.goals=v.goals.map(g=>({from:String(g.from||''),goal:clamp(Math.round(+g.goal)||3,1,7)})).sort((a,b)=>a.from<b.from?-1:1);
- if(v.days&&typeof v.days==='object'){const days={};for(const k in v.days){const d=v.days[k];if(DAYKEY.test(k)&&d&&d.done&&typeof d.done==='object')days[k]=cleanDay(k,d)}S.days=days}
- if('pu' in v)S.pu=+v.pu||0;
-}
-
-// Streak = workouts done since the last week that missed its goal.
-// The current week never resets (it is still in progress), nor does the first week.
-function stats(){
- const t=tk(),cur=mon(new Date()),ck=key(cur);
- const done=new Set(Object.keys(S.days).filter(k=>S.days[k].complete&&k<=t));
- const ks=Object.keys(S.days).sort();
- const first=mon(parse(ks.length&&ks[0]<t?ks[0]:t));
- const cnt=w=>{let n=0;for(let i=0;i<7;i++)if(done.has(key(add(w,i))))n++;return n};
- let s=0,best=0;
- for(let w=first;w<=cur;w=add(w,7)){
-  const n=cnt(w),wk=key(w);
-  if(wk===ck||+w===+first||n>=goalFor(wk)){s+=n;best=Math.max(best,s)}
-  else{best=Math.max(best,s+n);s=0}
- }
- return{s,best,total:done.size,week:cnt(cur),goal:goalFor(ck),first:+first===+cur,done,cur,t};
-}
-const doneToday=()=>{const d=S.days[tk()];return d?S.ex.filter(e=>d.done[e.id]!=null).length:0};
-
-// ---------- The flame guy ----------
-const G=$('#guy');
-let baseMood='',tempMood='',moodT=0,poseT=0,sayUntil=0,lastAct=Date.now(),shownS=null;
-const CHEER=['Let’s go!','One down!','Strong!','Feel that pump?','Getting buff!','Clean reps!','That’s how it’s done!','Keep it rolling!','Beast mode!'];
-const PUMP=['+1. Gains!','Stronger already!','Progress!','Ooh, heavier day.','More reps, more muscle.'];
-const POKE=[['wave','hop','Hey! Ready to train?'],['flex','','Check these guns.'],['','hop','Boing!'],['flex','hop','Flex check!'],['wave','','Hi there!'],['pump','','Curl it up!']];
-function applyMood(){const m=tempMood||baseMood;G.classList.toggle('joy',m==='joy');G.classList.toggle('sleep',m==='sleep')}
-function mood(m,ms){tempMood=m;applyMood();clearTimeout(moodT);moodT=setTimeout(()=>{tempMood='';applyMood()},ms)}
-function pose(p,ms){G.classList.remove('p-flex','p-wave','p-pump');clearTimeout(poseT);if(p){void G.getBoundingClientRect();G.classList.add('p-'+p);if(ms)poseT=setTimeout(()=>pose(''),ms)}lastAct=Date.now()}
-function act(a){if(reduce)return;G.classList.remove('a-hop','a-jump');void G.getBoundingClientRect();G.classList.add('a-'+a);setTimeout(()=>G.classList.remove('a-'+a),a==='jump'?1450:520)}
-function say(t,hold){const b=$('#say');if(b.textContent!==t){b.textContent=t;if(!reduce){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}}sayUntil=Date.now()+(hold||0)}
-function line(st){
- const d=S.days[st.t],left=S.ex.length-doneToday(),h=new Date().getHours();
- if(d&&d.complete)return'Workout done! Now rest up and eat big.';
- if(!st.s&&left===S.ex.length)return'Zzz… check off a workout to wake me up.';
- if(left<S.ex.length)return left===1?'One more! Finish strong!':`${left} to go. Keep pushing!`;
- if(st.week>=st.goal)return'Weekly goal hit. Bonus round?';
- return h<5?'Up late? Quick and strong.':h<12?'Morning! Ready to train?':h<17?'Afternoon pump time?':h<22?'Evening session? Let’s go!':'Late one? Quick and strong.';
-}
-function guy(st){
- const lit=st.s>0||doneToday()>0,d=S.days[st.t];
- G.classList.toggle('cold',!lit);$('#hero').classList.toggle('cold',!lit);
- baseMood=!lit?'sleep':d&&d.complete?'joy':'';applyMood();
- G.style.setProperty('--s',(.86+Math.min(.14,st.s*.012)).toFixed(3));
- G.style.setProperty('--b',(1+Math.min(.35,st.total*.012)).toFixed(3));
- if(Date.now()>sayUntil)say(line(st));
-}
-function setNum(s){
- const el=$('#num');
- if(shownS===null||reduce||s===shownS){el.textContent=s;shownS=s;return}
- const from=shownS,t0=performance.now();shownS=s;
- el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');
- const step=t=>{const k=Math.min(1,(t-t0)/450);el.textContent=Math.round(from+(s-from)*k);if(k<1)requestAnimationFrame(step)};
- requestAnimationFrame(step);
-}
-function embers(){
- const e=$('#embers');if(reduce||e.children.length)return;
- for(let i=0;i<9;i++){const c=document.createElement('i');c.style.cssText=`left:${(8+Math.random()*30).toFixed(1)}%;animation-delay:${(Math.random()*4).toFixed(2)}s;animation-duration:${(3+Math.random()*2.5).toFixed(2)}s;--dx:${Math.round(Math.random()*40-20)}px`;e.append(c)}
-}
-function poke(){
- if(G.classList.contains('sleep')){act('hop');say('Huh? Five more minutes… or check off a workout!',3500);return}
- const[p,a,t]=pick(POKE);if(p)pose(p,1400);if(a)act(a);say(t,3000);
-}
-// Little moves on his own every so often, so he feels alive
-setInterval(()=>{
- if(document.hidden||reduce||!S.ready||!$('#win').hidden||Date.now()-lastAct<9000)return;
- lastAct=Date.now();const r=Math.random();
- if(G.classList.contains('sleep')){if(r<.4)act('hop');return}
- if(r<.3)pose('flex',1000);else if(r<.5)pose('wave',1500);else if(r<.65)act('hop');else if(r<.75)pose('pump',900);
- if(Date.now()>sayUntil)say(line(stats()));
-},3000);
-
-function hero(st){
- const i=(new Date().getDay()+6)%7;
- setNum(st.s);
- $('#meta').textContent=st.total?`Best ${st.best} · ${st.total} workout${st.total===1?'':'s'} total`:'Rest days won’t break it';
- const w=$('#wk');w.classList.toggle('in',firstPaint&&!reduce);
- w.innerHTML=DAYS.map((l,j)=>{const k=key(add(st.cur,j)),d=st.done.has(k);return`<div class="d${d?' done':''}${k===st.t?' now':''}${k>st.t?' fut':''}" style="--n:${j}"><span>${l}</span><i>${d?CHECK:''}</i></div>`}).join('');
- const need=st.goal-st.week,left=7-i-(st.done.has(st.t)?1:0),when=i===6?'today':'by Sunday',head=`${st.week} of ${st.goal} this week`;
- $('#msg').textContent=!st.s?'Finish today’s workout to light your streak.'
-  :need<=0?`${head} — goal hit, your streak is safe.`
-  :st.first?`${head}. Your first week can’t break the streak.`
-  :need<=left?`${head} — ${need} more ${when} to keep it going.`
-  :`${head} — not enough days left, so it resets Monday.`;
- guy(st);
-}
-
-function buildList(){
- $('#list').innerHTML=order(S.ex).map(e=>`<li class="ex" data-id="${esc(e.id)}"><button class="tick act" type="button" aria-pressed="false"><span class="box">${CHECK}</span><span><span class="nm">${esc(e.name)}</span><span class="sub"></span></span></button><div class="rep"><button class="pm act" type="button" data-d="-1" aria-label="One less rep, ${esc(e.name)}">${MINUS}</button><span class="n"><b></b><small>reps</small></span><button class="pm plus act" type="button" data-d="1" aria-label="One more rep, ${esc(e.name)}">${PLUS}</button></div></li>`).join('');
-}
-function list(){
- const d=S.days[tk()];let c=0;
- for(const li of $('#list').children){
-  const e=S.ex.find(x=>x.id===li.dataset.id);if(!e)continue;
-  const on=!!d&&d.done[e.id]!=null;if(on)c++;
-  li.classList.toggle('on',on);li.querySelector('.tick').setAttribute('aria-pressed',on);
-  li.querySelector('.n b').textContent=e.reps;
-  const up=e.reps-e.start;
-  li.querySelector('.sub').innerHTML=[e.note&&esc(e.note),up>0&&`<em>+${up} since start</em>`].filter(Boolean).join(' · ');
- }
- $('#cnt').textContent=`${c} of ${S.ex.length}`;
- $('#bar i').style.width=(S.ex.length?c/S.ex.length*100:0)+'%';
- $('#bar').classList.toggle('full',S.ex.length>0&&c===S.ex.length);
- $('#newhint').hidden=!(S.mode==='local'&&!Object.keys(S.days).length&&!S.pu);
-}
-const rowOf=id=>[...$('#list').children].find(li=>li.dataset.id===id);
-function sparks(li){
- if(reduce||!li)return;const box=li.querySelector('.box');
- for(let j=0;j<8;j++){const s=document.createElement('i');s.className='spark';s.style.setProperty('--a',(j*45+Math.random()*20)+'deg');if(j%2)s.style.background='#ffd08a';box.append(s);setTimeout(()=>s.remove(),600)}
- li.classList.remove('pop');void li.offsetWidth;li.classList.add('pop');
-}
-function floater(li,dl){
- if(!li)return;const b=li.querySelector('.n b');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump');
- if(reduce)return;const f=document.createElement('i');f.className='fl'+(dl<0?' dn':'');f.textContent=dl>0?'+1':'−1';li.querySelector('.n').append(f);setTimeout(()=>f.remove(),800);
-}
-
-function hist(st){
- const start=add(st.cur,-77);
- let h='<span></span>'+['M','','W','','F','','S'].map(l=>`<span>${l}</span>`).join('');
- for(let w=0;w<12;w++){
-  const m=add(start,w*7),lab=m.getDate()<=7||(w===0&&add(m,7).getDate()>7);
-  h+=`<span>${lab?m.toLocaleDateString('en-US',{month:'short'}):''}</span>`;
-  for(let j=0;j<7;j++){
-   const k=key(add(m,j)),d=S.days[k];
-   const c=k>st.t?'f':d&&d.complete?'c':d&&Object.keys(d.done).length?'p':'';
-   h+=`<i class="${c}${k===st.t?' t':''}"></i>`;
-  }
- }
- $('#grid').innerHTML=h;
- $('#tot').textContent=st.total?'':'Fills in as you finish workouts.';
-}
-
-function trend(){
- const ks=Object.keys(S.days).sort();
- $('#trend').innerHTML=order(S.ex).map(e=>{
-  const pts=ks.filter(k=>S.days[k].done[e.id]!=null).map(k=>+S.days[k].done[e.id]).filter(n=>n>0).slice(-24);
-  const lo=Math.min(...pts),hi=Math.max(...pts),y=p=>hi===lo?15:26-(p-lo)/(hi-lo)*22,up=e.reps-e.start;
-  const line=pts.length>1?`<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map((p,i)=>`${(i/(pts.length-1)*100).toFixed(1)},${y(p).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--hot2)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`:'<span class="tw">Shows after 2 workouts</span>';
-  return`<li><div><span class="nm">${esc(e.name)}</span><span class="sub">${e.start} → ${e.reps} reps</span></div>${line}<b class="${up>0?'up':''}">${up>0?'+'+up:up}</b></li>`;
- }).join('');
-}
-
-function render(){
- const st=stats();
- $('#date').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
- hero(st);list();hist(st);trend();
- $('#s1').textContent=st.s;$('#s2').textContent=st.best;$('#s3').textContent=st.total;$('#gv').textContent=st.goal;
- document.body.classList.toggle('wait',!S.ready);
- if(S.ready)firstPaint=false;
-}
-
-// Saving. Claude account: one write at a time per document. Google account: Firestore keeps its own
-// offline queue, so writes are sent without waiting. Phone: one small record, also kept as a copy when signed in.
-function save(p,data,ms){
- const q=Q[p]||(Q[p]={busy:false,next:null,t:0});
- q.next=JSON.parse(JSON.stringify(data));clearTimeout(q.t);q.t=setTimeout(()=>flush(p),ms);
-}
-async function flush(p,again){
- const q=Q[p];clearTimeout(q.t);if(q.busy||!q.next)return;
- const data=q.next;q.next=null;q.busy=true;let ok=true;
- try{await(p==='plan'?planRef:daysCol.doc(p.slice(5))).set(data)}
- catch(err){
-  ok=false;
-  if(err&&err.code==='unavailable'&&!again){q.busy=false;if(!q.next)q.next=data;q.t=setTimeout(()=>flush(p,1),700+Math.random()*900);return}
-  note(err&&err.code==='quota_exceeded'?'Storage is full, so that change wasn’t saved.':'Couldn’t save that change — check your connection.',1);
- }
- q.busy=false;
- if(ok&&$('#note').dataset.err)note('');
- if(q.next)flush(p);
-}
-function saveLocal(){clearTimeout(lt);lt=0;try{localStorage.setItem(LS,JSON.stringify({v:2,uid:S.uid,ex:S.ex,goals:S.goals,days:S.days,pu:S.pu}))}catch(e){note('Couldn’t save on this device — storage may be full.',1)}}
-const queueLocal=()=>{clearTimeout(lt);lt=setTimeout(saveLocal,150)};
-const planBody=()=>({ex:S.ex,goals:S.goals,u:S.pu,v:2});
-const cloudRef=p=>p==='plan'?FB.F.doc(FB.db,'users',S.uid):FB.F.doc(FB.db,'users',S.uid,'days',p.slice(5));
-const syncErr=()=>note('Couldn’t sync to your account — your changes are saved on this phone.',1);
-function cloudWrite(p){
- if(!FB||!S.uid)return;
- const data=p==='plan'?planBody():S.days[p.slice(5)];if(!data)return;
- FB.F.setDoc(cloudRef(p),JSON.parse(JSON.stringify(data))).catch(syncErr);
-}
-function cloudSet(p,ms){clearTimeout(CT[p]);CT[p]=setTimeout(()=>{delete CT[p];cloudWrite(p)},ms)}
-function pushMany(paths){
- if(!FB||!S.uid)return;
- for(let i=0;i<paths.length;i+=400){
-  const b=FB.F.writeBatch(FB.db);
-  for(const p of paths.slice(i,i+400)){const data=p==='plan'?planBody():S.days[p.slice(5)];if(data)b.set(cloudRef(p),JSON.parse(JSON.stringify(data)))}
-  b.commit().catch(syncErr);
- }
-}
-function savePlan(){
- S.pu=Date.now();
- if(S.mode==='db')save('plan',{ex:S.ex,goals:S.goals,v:1},500);
- else if(S.mode==='cloud'){queueLocal();cloudSet('plan',500)}
- else if(S.mode==='local')queueLocal();
-}
-function saveDay(k,ms){
- if(S.days[k])S.days[k].u=Date.now();
- if(S.mode==='db')save('days/'+k,S.days[k],ms);
- else if(S.mode==='cloud'){queueLocal();cloudSet('days/'+k,ms)}
- else if(S.mode==='local')queueLocal();
-}
-const flushAll=()=>{for(const p in Q)flush(p);for(const p in CT){clearTimeout(CT[p]);delete CT[p];cloudWrite(p)}if(lt)saveLocal()};
-
-function toggle(id){
- const e=S.ex.find(x=>x.id===id);if(!e||!S.ready)return;
- const wasCold=G.classList.contains('cold');
- const k=tk(),o=S.days[k],d={date:k,done:{...(o?o.done:{})},complete:false,u:0},was=!!(o&&o.complete),on=d.done[id]==null;
- if(on)d.done[id]=e.reps;else delete d.done[id];
- d.complete=S.ex.every(x=>d.done[x.id]!=null);
- S.days[k]=d;saveDay(k,0);render();
- if(on){
-  sparks(rowOf(id));
-  if(d.complete&&!was){mood('joy',4500);pose('flex',2400);act('jump');say('YES! Day complete. Streak’s alive!',6000);win()}
-  else{mood('joy',900);pose('flex',1000);act('hop');say(wasCold?'I’m up! Let’s go!':pick(CHEER),3000)}
- }else say('Unchecked. No worries.',2500);
-}
-function bump(id,dl){
- const e=S.ex.find(x=>x.id===id);if(!e||!S.ready)return;
- const r=clamp(e.reps+dl,1,999);if(r===e.reps)return;
- e.reps=r;
- const k=tk(),d=S.days[k];
- if(d&&d.done[id]!=null){S.days[k]={...d,done:{...d.done,[id]:r}};saveDay(k,400)}
- savePlan();render();floater(rowOf(id),dl);
- if(dl>0){pose('pump',900);say(`${pick(PUMP)} ${e.name}: ${r}`,2600)}else say('Dialing it back. Smart.',2400);
-}
-function goal(dl){
- if(!S.ready)return;
- const wk=key(mon(new Date())),g=clamp(goalFor(wk)+dl,1,7);if(g===goalFor(wk))return;
- S.goals=S.goals.filter(x=>x.from!==wk).concat({from:wk,goal:g}).sort((a,b)=>a.from<b.from?-1:1);
- savePlan();render();say(`New goal: ${g} a week. Let’s do it!`,3000);
-}
-
-const topts=e=>`<option value="auto">Auto · ${TYPES[detect(e.name)][0]}</option>`+Object.keys(TYPES).map(k=>`<option value="${k}"${e.type===k?' selected':''}>${TYPES[k][0]}</option>`).join('');
-const erow=e=>`<div class="er" data-id="${esc(e.id)}"><input class="en" id="n-${esc(e.id)}" aria-label="Exercise name" maxlength="40" placeholder="Exercise name" value="${esc(e.name)}"><input class="erp" id="r-${esc(e.id)}" aria-label="Reps" type="number" inputmode="numeric" min="1" max="999" value="${e.reps}"><button class="pm" type="button" aria-label="Remove ${esc(e.name||'exercise')}">${CROSS}</button><input class="eo" id="o-${esc(e.id)}" aria-label="Detail" maxlength="40" placeholder="Detail (e.g. 25 lb)" value="${esc(e.note)}"><select class="et" id="t-${esc(e.id)}" aria-label="Exercise type">${topts(e)}</select></div>`;
-function setDirty(d){dirty=d;$('#eb').hidden=!d}
-function buildEditor(){$('#ed').innerHTML=order(S.ex).map(erow).join('');setDirty(false)}
-function saveEdit(){
- if(!S.ready)return;
- const ex=[...$('#ed').children].map(r=>{
-  const id=r.dataset.id,o=S.ex.find(x=>x.id===id),reps=clamp(parseInt(r.querySelector('.erp').value,10)||1,1,999),t=r.querySelector('.et').value;
-  return{id,name:r.querySelector('.en').value.trim(),note:r.querySelector('.eo').value.trim(),reps,start:o?o.start:reps,type:TYPES[t]?t:'auto'};
- }).filter(e=>e.name);
- if(!ex.length){toast('Keep at least one exercise');return}
- S.ex=ex;savePlan();
- const k=tk(),d=S.days[k];
- if(d){const c=ex.every(x=>d.done[x.id]!=null);if(c!==d.complete){S.days[k]={...d,complete:c};saveDay(k,0)}}
- buildList();buildEditor();render();toast('Saved and put in the best order');
-}
-
-function backupUI(){
- $('#where').textContent=S.mode==='db'?'Your workouts are saved to your Claude account. Copy a backup to move them into the phone app.'
-  :S.mode==='cloud'?`Your workouts are saved to your Google account${S.email?' ('+S.email+')':''}. A backup is an extra copy you can keep in Notes.`
-  :S.mode==='local'?(cloudOn?'You’re not signed in, so your workouts are only saved on this phone.':'Your workouts are saved inside this app on this phone. Copy a backup now and then and keep it in Notes, so a new phone never costs you your streak.')
-  :'Saving is off in this view.';
- $('#rs').hidden=S.mode!=='local'&&S.mode!=='cloud';
- $('#accw').hidden=!cloudOn;
- $('#who').textContent=S.mode==='cloud'?`Signed in as ${S.email||'your Google account'}`:'Not signed in.';
- $('#signin').hidden=S.mode==='cloud';$('#signout').hidden=S.mode!=='cloud';
-}
-
-function show(v){
- for(const k in TITLES){const el=$('#v-'+k);el.hidden=k!==v;if(k===v&&!reduce){el.classList.remove('vin');void el.offsetWidth;el.classList.add('vin')}}
- $$('.tb').forEach(b=>{const on=b.dataset.v===v;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
- $('#title').textContent=TITLES[v];
- if(v==='set'&&!dirty)buildEditor();
- window.scrollTo(0,0);
-}
-
-// Copies of the flame guy for the celebration and sign-in screens
-function guyCopy(cls){const c=G.cloneNode(true);c.removeAttribute('id');c.querySelector('defs').remove();c.setAttribute('class','guy '+cls);c.removeAttribute('style');return c}
-$('#wguy').append(guyCopy('joy p-flex'));
-$('#gguy').append(guyCopy('p-wave'));
-function win(){
- $('#wn').textContent=stats().s;
- const w=$('#win');w.hidden=false;
- if(!reduce){
-  const cs=['#ff3b30','#ff8a3d','#ffffff','#ffb340'];
-  for(let j=0;j<36;j++){const c=document.createElement('i');c.className='cf';c.style.cssText=`left:${(Math.random()*100).toFixed(1)}vw;background:${cs[j%4]};animation-delay:${(Math.random()*.5).toFixed(2)}s;--x:${Math.round(Math.random()*140-70)}px;--r:${Math.round(Math.random()*900-450)}deg`;w.append(c)}
- }
- $('#wok').focus({preventScroll:true});
- clearTimeout(win.t);win.t=setTimeout(hide,4500);
-}
-function hide(){const w=$('#win');if(w.hidden)return;w.hidden=true;w.querySelectorAll('.cf').forEach(c=>c.remove());lastAct=Date.now()}
-
-// ---------- Google account (Firebase) ----------
-const homeUrl=()=>location.origin+location.pathname.replace(/index\.html$/,'');
-const rnd=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
-function gate(state,msg){
- $('#gate').hidden=state==='off';
- $('#gmsg').textContent=msg||'';
- $('#gbtn').disabled=state==='busy';
- $('#gbtn').textContent=state==='busy'?'Signing you in…':'Continue with Google';
- $('#gskip').hidden=state!=='error';
- $('#gnote').hidden=!Object.keys(S.days).length||!!S.mirrorUid;
-}
-// Google sends the person back to this page with a signed ID token. iPhone home screen apps can't finish
-// a sign-in popup, so this uses a full-page redirect and hands the token to Firebase.
-function google(){
- const st={nonce:rnd(),state:rnd()};
- try{localStorage.setItem(LS+'-oauth',JSON.stringify(st))}catch(e){}
- const p=new URLSearchParams({client_id:CFG.googleClientId,redirect_uri:homeUrl(),response_type:'id_token',scope:'openid email profile',nonce:st.nonce,state:st.state,prompt:'select_account'});
- location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p;
-}
-function takeHash(){
- if(!/(^|[#&])(id_token|error)=/.test(location.hash))return null;
- const q=new URLSearchParams(location.hash.slice(1));
- history.replaceState(null,'',homeUrl());
- let st={};try{st=JSON.parse(localStorage.getItem(LS+'-oauth')||'{}');localStorage.removeItem(LS+'-oauth')}catch(e){}
- if(q.get('error'))return{err:q.get('error')==='access_denied'?'Sign-in was cancelled.':'Google said: '+q.get('error')};
- const t=q.get('id_token');
- if(!t||!st.state||q.get('state')!==st.state)return{err:'Sign-in didn’t finish. Try again.'};
- try{const b=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');if(JSON.parse(atob(b)).nonce!==st.nonce)throw 0}catch(e){return{err:'Sign-in didn’t finish. Try again.'}}
- return{token:t};
-}
-async function loadFB(){
- const[A,Au,F]=await Promise.all([import(FBV+'firebase-app.js'),import(FBV+'firebase-auth.js'),import(FBV+'firebase-firestore.js')]);
- const app=A.initializeApp(CFG.firebase);
- const auth=Au.initializeAuth(app,{persistence:[Au.indexedDBLocalPersistence,Au.browserLocalPersistence]});
- const db=F.initializeFirestore(app,{localCache:F.persistentLocalCache()});
- return{Au,F,auth,db};
-}
-// Newest copy wins, item by item, so nothing done on this phone or another one gets lost.
-function merge(c){
- const up=[];
- if(Array.isArray(c.ex)&&(+c.u||0)>=(S.pu||0)){apply({ex:c.ex,goals:c.goals});S.pu=+c.u||0}else up.push('plan');
- const cd=c.days||{};
- for(const k in cd){const d=cd[k];if(!DAYKEY.test(k)||!d||!d.done||typeof d.done!=='object')continue;const l=S.days[k];if(!l||(+d.u||0)>(l.u||0))S.days[k]=cleanDay(k,d)}
- for(const k in S.days){const d=cd[k];if(!d||(S.days[k].u||0)>(+d.u||0))up.push('days/'+k)}
- return up;
-}
-async function enterCloud(u){
- if(S.mirrorUid&&S.mirrorUid!==u.uid){S.ex=fresh();S.goals=[{from:'',goal:3}];S.days={};S.pu=0}
- const firstTime=!S.mirrorUid;
- S.uid=u.uid;S.email=u.email||'';S.mode='cloud';S.ready=true;S.mirrorUid=u.uid;
- gate('off');buildList();render();backupUI();saveLocal();
- const{F,db}=FB;
- try{
-  const[ps,ds]=await Promise.all([F.getDoc(F.doc(db,'users',u.uid)),F.getDocs(F.collection(db,'users',u.uid,'days'))]);
-  const c={days:{}};if(ps.exists())Object.assign(c,ps.data());ds.forEach(s=>{c.days[s.id]=s.data()});
-  const up=merge(c);pushMany(up);
-  saveLocal();buildList();render();
-  if(firstTime&&up.length>1)toast('Your workouts are now saved to your account');
- }catch(e){note('Can’t reach your account right now — showing what’s saved on this phone.',1)}
-}
-async function signOutNow(){
- if(!FB)return;
- if(!navigator.onLine){toast('Connect to the internet to sign out');return}
- flushAll();
- try{await Promise.race([FB.F.waitForPendingWrites(FB.db),new Promise((_,r)=>setTimeout(r,8000))])}catch(e){toast('Still saving — try again in a moment');return}
- await FB.Au.signOut(FB.auth);
- try{localStorage.removeItem(LS)}catch(e){}
- location.reload();
-}
-function useLocal(){S.mode='local';S.ready=true;gate('off');buildList();render();backupUI()}
-
-async function startPhone(){
- try{const v=JSON.parse(localStorage.getItem(LS)||'null');if(v){apply(v);S.mirrorUid=v.uid||null}}catch(e){}
- try{navigator.storage.persist().catch(()=>{})}catch(e){}
- let seen=false;try{seen=!!localStorage.getItem(LS+'-hint')}catch(e){}
- if(!standalone&&!seen){$('#instt').textContent=ios?'Install it: tap Share, then Add to Home Screen.':'Install it from your browser menu: Add to Home screen or Install app.';$('#inst').hidden=false}
- if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
- buildList();render();
- if(!cloudOn){S.mode='local';S.ready=true;render();backupUI();act('hop');return}
- const ret=takeHash();
- gate(ret&&ret.token?'busy':'on',ret&&ret.err);
- try{FB=await loadFB()}catch(e){gate('error','Couldn’t load sign-in — check your connection.');return}
- let pending=!!(ret&&ret.token);
- FB.Au.onAuthStateChanged(FB.auth,u=>{
-  if(u){if(S.uid!==u.uid)enterCloud(u)}
-  else if(!pending&&S.mode!=='local')gate($('#gmsg').textContent?'error':'on',$('#gmsg').textContent);
- });
- if(pending){
-  try{await FB.Au.signInWithCredential(FB.auth,FB.Au.GoogleAuthProvider.credential(ret.token))}
-  catch(e){gate('error','Google sign-in isn’t working yet ('+(e&&e.code||'error')+').')}
-  pending=false;
- }
-}
-
-$('#list').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const id=b.closest('.ex').dataset.id;lastAct=Date.now();if(b.classList.contains('tick'))toggle(id);else bump(id,+b.dataset.d)});
-$('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('.tb');if(b)show(b.dataset.v)});
-$('#poke').addEventListener('click',poke);
-$('#gm').addEventListener('click',()=>goal(-1));
-$('#gp').addEventListener('click',()=>goal(1));
-$('#ed').addEventListener('input',()=>setDirty(true));
-$('#ed').addEventListener('change',ev=>{setDirty(true);const r=ev.target.closest('.er');if(r&&ev.target.classList.contains('en'))r.querySelector('.et option[value=auto]').textContent='Auto · '+TYPES[detect(ev.target.value)][0]});
-$('#ed').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b){b.closest('.er').remove();setDirty(true)}});
-$('#add').addEventListener('click',()=>{$('#ed').insertAdjacentHTML('beforeend',erow({id:'x'+Date.now().toString(36),name:'',note:'',reps:10,type:'auto'}));setDirty(true);$('#ed').lastElementChild.querySelector('.en').focus()});
-$('#cx').addEventListener('click',buildEditor);
-$('#sv').addEventListener('click',saveEdit);
-$('#bk').addEventListener('click',async()=>{
- const txt=JSON.stringify({app:'workout-streak',v:2,ex:S.ex,goals:S.goals,days:S.days});
- try{await navigator.clipboard.writeText(txt);$('#bt').hidden=true;toast('Backup copied')}
- catch(e){const t=$('#bt');t.value=txt;t.hidden=false;t.focus();t.select();toast('Copy the text below')}
-});
-$('#rs').addEventListener('click',()=>{const w=$('#rw');w.hidden=!w.hidden;if(!w.hidden)$('#rt').focus()});
-$('#rpaste').addEventListener('click',async()=>{try{$('#rt').value=await navigator.clipboard.readText()}catch(e){toast('Long-press the box and tap Paste')}});
-$('#rgo').addEventListener('click',()=>{
- let v=null;try{v=JSON.parse($('#rt').value)}catch(e){}
- if(!v||!Array.isArray(v.ex)||!v.days||typeof v.days!=='object'){toast('That doesn’t look like a backup');return}
- apply(v);const now=Date.now();S.pu=now;for(const k in S.days)S.days[k].u=now;
- saveLocal();if(S.mode==='cloud')pushMany(['plan',...Object.keys(S.days).map(k=>'days/'+k)]);
- buildList();buildEditor();render();$('#rw').hidden=true;$('#rt').value='';toast('Backup restored');
-});
-$('#gorestore').addEventListener('click',()=>{show('set');$('#rw').hidden=false;$('#rw').scrollIntoView({block:'center'})});
-$('#win').addEventListener('click',hide);
-$('#instx').addEventListener('click',()=>{$('#inst').hidden=true;try{localStorage.setItem(LS+'-hint','1')}catch(e){}});
-$('#gbtn').addEventListener('click',google);
-$('#signin').addEventListener('click',google);
-$('#gskip').addEventListener('click',useLocal);
-$('#signout').addEventListener('click',signOutNow);
-addEventListener('pagehide',flushAll);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)flushAll();else{if(tk()!==shown){shown=tk();render()}lastAct=0}});
-setInterval(()=>{if(tk()!==shown){shown=tk();render()}},30000);
-embers();
-
-async function boot(){
- if(!framed)return startPhone();
- buildList();render();note('Loading your progress…');
- timer=setTimeout(()=>{if(!S.ready)note('Can’t reach your saved progress yet — check your connection.',1)},10000);
- const off=m=>{clearTimeout(timer);S.ready=true;S.mode='off';note(m,1);render();backupUI()};
- try{
-  let c=window.claude;
-  for(let i=0;!(c&&c.use)&&i<30;i++){await new Promise(r=>setTimeout(r,100));c=window.claude}
-  const db=c&&c.use?await c.use('db'):null,u=db?await c.use('user'):null,uid=u?await u.id():null;
-  if(!db||!uid)return off('Saving is off in this view, so checks and reps here won’t be kept.');
-  planRef=db.doc('data/users/'+uid+'/plan');daysCol=planRef.collection('days');
-  const[p,ds]=await Promise.all([planRef.get(),daysCol.limit(1000).get()]);
-  const v=p.exists?{...(p.data()||{})}:{},days={};
-  for(const s of ds.docs)days[s.id]=s.data();
-  v.days=days;apply(v);
-  clearTimeout(timer);S.ready=true;S.mode='db';
-  note(p.metadata.fromCache||ds.metadata.fromCache?'Offline right now — showing your last saved copy.':'');
-  buildList();render();backupUI();act('hop');
- }catch(err){off('Couldn’t load your saved progress, so changes won’t be saved this visit.')}
-}
-boot();
-}
-</script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Streak — Workout tracker</title>
+    <meta name="theme-color" content="#0f1012" />
+    <!--pwa-->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Streak" />
+    <script src="config.js"></script>
+    <!--/pwa-->
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="wait">
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <defs>
+        <linearGradient id="fire" x1="0" y1="1" x2=".6" y2="0">
+          <stop stop-color="#ff862e" />
+          <stop offset=".65" stop-color="#ff571b" />
+          <stop offset="1" stop-color="#ff4215" />
+        </linearGradient>
+        <symbol id="i-mark" viewBox="0 0 36 42">
+          <path
+            fill="url(#fire)"
+            stroke="none"
+            d="M17.2 0C19 9 8 14 7.5 22c-1.6-1.4-2.7-4-2.7-6.4C-3.6 25 .1 38.1 13.2 41.4 7.7 35.2 12.1 29 19 22.7c-.8 5.6 6.7 8.5 2.9 18.2C39.9 35 38.5 18.6 29.6 10.7c.4 3.6-.8 6.4-2.7 8.1C28.4 11.8 24.6 4.8 17.2 0Z"
+          />
+        </symbol>
+        <symbol id="i-palette" viewBox="0 0 24 24">
+          <path d="M12 22a10 10 0 1 1 10-10c0 7-6 3-8.3 5.1-1.8 1.7 2.6 4.9-1.7 4.9Z" />
+          <path d="M6.5 13h.01M8 8.5h.01M13 6h.01M17 9h.01" stroke-width="2.7" />
+        </symbol>
+        <symbol id="i-chart-no-axes-column" viewBox="0 0 24 24">
+          <path d="M5 21v-6" />
+          <path d="M12 21V3" />
+          <path d="M19 21V9" />
+        </symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24">
+          <path
+            d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"
+          />
+          <circle cx="12" cy="12" r="3" />
+        </symbol>
+        <symbol id="i-timer" viewBox="0 0 24 24">
+          <line x1="10" x2="14" y1="2" y2="2" />
+          <line x1="12" x2="15" y1="14" y2="11" />
+          <circle cx="12" cy="14" r="8" />
+        </symbol>
+        <symbol id="i-volume-2" viewBox="0 0 24 24">
+          <path
+            d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"
+          />
+          <path d="M16 9a5 5 0 0 1 0 6" />
+          <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+        </symbol>
+        <symbol id="i-volume-x" viewBox="0 0 24 24">
+          <path
+            d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"
+          />
+          <path d="m16.5 14.5 5-5" />
+          <path d="m16.5 9.5 5 5" />
+        </symbol>
+        <symbol id="i-pencil" viewBox="0 0 24 24">
+          <path
+            d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
+          />
+          <path d="m15 5 4 4" />
+        </symbol>
+        <symbol id="i-shirt" viewBox="0 0 24 24">
+          <path
+            d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23"
+          />
+        </symbol>
+        <symbol id="i-trophy" viewBox="0 0 24 24">
+          <path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2" />
+          <path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2" />
+          <path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3" />
+          <path d="M4 22h16" />
+          <path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z" />
+          <path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3" />
+        </symbol>
+        <symbol id="i-dumbbell" viewBox="0 0 24 24">
+          <path
+            d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"
+          />
+          <path d="m2.5 21.5 1.4-1.4" />
+          <path d="m20.1 3.9 1.4-1.4" />
+          <path
+            d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"
+          />
+          <path d="m9.6 14.4 4.8-4.8" />
+        </symbol>
+        <symbol id="i-calendar-days" viewBox="0 0 24 24">
+          <path d="M8 2v3" />
+          <path d="M16 2v3" />
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M3 9h18" />
+          <path d="M8 13h.01" />
+          <path d="M12 13h.01" />
+          <path d="M16 13h.01" />
+          <path d="M8 17h.01" />
+          <path d="M12 17h.01" />
+          <path d="M16 17h.01" />
+        </symbol>
+        <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+        <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24">
+          <path d="M5 12h14" />
+          <path d="M12 5v14" />
+        </symbol>
+        <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </symbol>
+        <symbol id="i-play" viewBox="0 0 24 24">
+          <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+        </symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24">
+          <rect x="14" y="3" width="5" height="18" rx="1" />
+          <rect x="5" y="3" width="5" height="18" rx="1" />
+        </symbol>
+        <symbol id="i-rotate-ccw" viewBox="0 0 24 24">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+        </symbol>
+        <symbol id="i-skip-forward" viewBox="0 0 24 24">
+          <path d="M21 4v16" />
+          <path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z" />
+        </symbol>
+        <symbol id="i-arrow-right" viewBox="0 0 24 24">
+          <path d="M5 12h14" />
+          <path d="m12 5 7 7-7 7" />
+        </symbol>
+        <symbol id="i-cloud" viewBox="0 0 24 24">
+          <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9" />
+        </symbol>
+        <symbol id="i-download" viewBox="0 0 24 24">
+          <path d="M12 15V3" />
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <path d="m7 10 5 5 5-5" />
+        </symbol>
+        <symbol id="i-upload" viewBox="0 0 24 24">
+          <path d="M12 3v12" />
+          <path d="m17 8-5-5-5 5" />
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        </symbol>
+        <symbol id="i-copy" viewBox="0 0 24 24">
+          <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+        </symbol>
+        <symbol id="i-smartphone" viewBox="0 0 24 24">
+          <rect x="6" y="2" width="12" height="20" rx="2" ry="2" />
+          <path d="M12 18h.01" />
+        </symbol>
+        <symbol id="i-bolt" viewBox="0 0 24 24">
+          <path
+            d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16"
+          />
+          <circle cx="12" cy="12" r="4" />
+        </symbol>
+        <symbol id="i-medal" viewBox="0 0 24 24">
+          <path
+            d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15"
+          />
+          <path d="M11 12 5.12 2.2" />
+          <path d="m13 12 5.88-9.8" />
+          <path d="M8 7h8" />
+          <circle cx="12" cy="17" r="5" />
+          <path d="M12 18v-2h-.5" />
+        </symbol>
+        <symbol id="i-flag" viewBox="0 0 24 24">
+          <path
+            d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"
+          />
+        </symbol>
+        <symbol id="i-target" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" />
+          <circle cx="12" cy="12" r="6" />
+          <circle cx="12" cy="12" r="2" />
+        </symbol>
+        <symbol id="i-footprints" viewBox="0 0 24 24">
+          <path
+            d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0"
+          />
+          <path
+            d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0"
+          />
+          <path d="M16 17h4" />
+          <path d="M4 13h4" />
+        </symbol>
+        <symbol id="i-arrow-up-right" viewBox="0 0 24 24">
+          <path d="M7 7h10v10" />
+          <path d="M7 17 17 7" />
+        </symbol>
+        <symbol id="i-info" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 16v-4" />
+          <path d="M12 8h.01" />
+        </symbol>
+        <symbol id="i-activity" viewBox="0 0 24 24">
+          <path
+            d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
+          />
+        </symbol>
+        <symbol id="i-pencil-line" viewBox="0 0 24 24">
+          <path d="M13 21h8" />
+          <path d="m15 5 4 4" />
+          <path
+            d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
+          />
+        </symbol>
+        <symbol id="i-zap" viewBox="0 0 24 24">
+          <path
+            d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"
+          />
+        </symbol>
+        <symbol id="i-sparkles" viewBox="0 0 24 24">
+          <path
+            d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+          />
+          <path d="M20 2v4" />
+          <path d="M22 4h-4" />
+          <circle cx="4" cy="20" r="2" />
+        </symbol>
+        <symbol id="i-award" viewBox="0 0 24 24">
+          <path
+            d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"
+          />
+          <circle cx="12" cy="8" r="6" />
+        </symbol>
+        <symbol id="i-alarm-clock" viewBox="0 0 24 24">
+          <circle cx="12" cy="13" r="8" />
+          <path d="M12 9v4l2 2" />
+          <path d="M5 3 2 6" />
+          <path d="m22 6-3-3" />
+          <path d="M6.38 18.7 4 21" />
+          <path d="M17.64 18.67 20 21" />
+        </symbol>
+        <symbol id="i-circle-check" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" />
+          <path d="m16 9-5.5 5.5L8 12" />
+        </symbol>
+        <symbol id="i-flame" viewBox="0 0 24 24">
+          <path
+            d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"
+          />
+        </symbol>
+        <symbol id="i-refresh-cw" viewBox="0 0 24 24">
+          <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+          <path d="M21 3v5h-5" />
+          <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+          <path d="M8 16H3v5" />
+        </symbol>
+        <symbol id="i-trash-2" viewBox="0 0 24 24">
+          <path d="M10 11v6" />
+          <path d="M14 11v6" />
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+          <path d="M3 6h18" />
+          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        </symbol>
+        <symbol id="i-swords" viewBox="0 0 24 24">
+          <path d="m13 19 6-6" />
+          <path d="M14.5 17.5 3.586 6.586A2 2 0 0 1 3 5.172V3h2.172a2 2 0 0 1 1.414.586L17.5 14.5" />
+          <path d="m14.828 6.172 2.586-2.586A2 2 0 0 1 18.828 3H21v2.172a2 2 0 0 1-.586 1.414l-2.586 2.586" />
+          <path d="m16 16 4 4" />
+          <path d="m19 21 2-2" />
+          <path d="m5 14 4 4" />
+          <path d="m5 21-2-2" />
+          <path d="M7.5 16.5 4 20" />
+        </symbol>
+        <symbol id="i-star" viewBox="0 0 24 24">
+          <path
+            d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"
+          />
+        </symbol>
+        <symbol id="i-history" viewBox="0 0 24 24">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M12 7v5l4 2" />
+        </symbol>
+      </defs>
+    </svg>
+    <header class="top">
+      <div class="wrap head">
+        <button class="brand" type="button" id="home" aria-label="Streak home">
+          <svg class="icon mark" aria-hidden="true"><use href="#i-mark" /></svg>Streak
+        </button>
+        <nav class="tabs" aria-label="Sections">
+          <button class="tb on" data-v="today" aria-current="page">
+            <svg class="icon flame" aria-hidden="true"><use href="#i-flame" /></svg>Today
+          </button>
+          <button class="tb" data-v="prog">
+            <svg class="icon chart-no-axes-column" aria-hidden="true">
+              <use href="#i-chart-no-axes-column" /></svg
+            >Progress
+          </button>
+          <button class="tb" data-v="set">
+            <svg class="icon settings" aria-hidden="true"><use href="#i-settings" /></svg>Settings
+          </button>
+        </nav>
+        <div class="tools">
+          <button id="timer" class="pill">
+            <svg class="icon timer" aria-hidden="true"><use href="#i-timer" /></svg><span>Rest timer</span>
+          </button>
+          <button id="audio" class="round" aria-label="Workout sounds" aria-pressed="false">
+            <svg class="icon volume-x" aria-hidden="true"><use href="#i-volume-x" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <p id="note" role="status"></p>
+      <section id="v-today" class="dashboard" aria-labelledby="workout-title">
+        <aside class="side">
+          <div class="hero card" id="hero">
+            <div class="stage">
+              <div class="scene" aria-hidden="true">
+                <svg class="star-pop" viewBox="0 0 24 30">
+                  <path d="M12 0Q13 13 24 15Q13 16 12 30Q10 16 0 15Q10 13 12 0" /></svg
+                ><svg class="star-pop" viewBox="0 0 24 30">
+                  <path d="M12 0Q13 13 24 15Q13 16 12 30Q10 16 0 15Q10 13 12 0" /></svg
+                ><svg class="star-pop" viewBox="0 0 24 30">
+                  <path d="M12 0Q13 13 24 15Q13 16 12 30Q10 16 0 15Q10 13 12 0" /></svg
+                ><svg class="star-pop" viewBox="0 0 24 30">
+                  <path d="M12 0Q13 13 24 15Q13 16 12 30Q10 16 0 15Q10 13 12 0" />
+                </svg>
+              </div>
+              <button id="paint" class="round" title="Customize your flame" aria-label="Customize your flame">
+                <svg class="icon palette" aria-hidden="true"><use href="#i-palette" /></svg>
+              </button>
+              <button type="button" id="poke" aria-label="Tap your flame buddy">
+                <span id="guy" class="guy"></span>
+              </button>
+            </div>
+            <div class="streak-data">
+              <h2 class="streak-line"><span id="num">0</span> Day streak</h2>
+              <span id="say" aria-live="polite" hidden></span>
+              <div class="best">
+                <svg class="icon trophy" aria-hidden="true"><use href="#i-trophy" /></svg
+                ><span id="meta">Best 0 days</span>
+              </div>
+            </div>
+          </div>
+          <div class="week card">
+            <div class="spread">
+              <h2>Weekly goal</h2>
+              <button id="weekly" title="Edit weekly goal">
+                <span id="msg"></span
+                ><svg class="icon chevron-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
+              </button>
+            </div>
+            <div id="wk" aria-label="This week"></div>
+          </div>
+        </aside>
+        <div class="routine">
+          <div class="spread routine-top">
+            <div>
+              <div class="eyebrow" id="date"></div>
+              <h1 id="workout-title">Today’s workout</h1>
+            </div>
+            <button id="edit" class="pill">
+              <svg class="icon pencil" aria-hidden="true"><use href="#i-pencil" /></svg>Edit
+            </button>
+          </div>
+          <div class="track">
+            <div class="bar" id="bar"><i></i></div>
+            <span id="cnt" role="status"></span>
+          </div>
+          <ul id="list"></ul>
+          <button id="start" class="primary act">
+            <svg class="icon play" aria-hidden="true"><use href="#i-play" /></svg>Start workout
+          </button>
+        </div>
+      </section>
+      <section id="v-prog" hidden aria-labelledby="progress-title">
+        <h1 id="progress-title">Progress</h1>
+        <div class="stats card">
+          <div>
+            <svg class="icon flame" aria-hidden="true"><use href="#i-flame" /></svg><span>Current streak</span
+            ><b id="s1">0</b>
+          </div>
+          <div>
+            <svg class="icon trophy" aria-hidden="true"><use href="#i-trophy" /></svg><span>Best streak</span
+            ><b id="s2">0</b>
+          </div>
+          <div>
+            <svg class="icon dumbbell" aria-hidden="true"><use href="#i-dumbbell" /></svg><span>Workouts</span
+            ><b id="s3">0</b>
+          </div>
+        </div>
+        <div class="cols">
+          <div>
+            <div class="panel card">
+              <div class="spread">
+                <h2>Last 12 weeks</h2>
+                <svg class="icon calendar-days" aria-hidden="true"><use href="#i-calendar-days" /></svg>
+              </div>
+              <div id="grid" aria-label="Workout history for the last 12 weeks"></div>
+              <div class="legend"><i class="c"></i>Complete<i class="p"></i>Partial</div>
+              <p id="tot" class="fine"></p>
+            </div>
+            <div class="panel card">
+              <div class="spread">
+                <h2>Milestones</h2>
+                <span id="achieved"></span>
+              </div>
+              <div id="medals"></div>
+            </div>
+          </div>
+          <div class="panel card">
+            <h2>Rep history</h2>
+            <p class="fine">Select an exercise to see your logged reps.</p>
+            <ul id="trend"></ul>
+          </div>
+        </div>
+      </section>
+      <section id="v-set" hidden aria-labelledby="settings-title">
+        <h1 id="settings-title">Settings</h1>
+        <div class="cols">
+          <div>
+            <section class="panel card" id="goal-panel">
+              <h2>Weekly goal</h2>
+              <div class="gc">
+                <button class="pm act" id="gm" aria-label="Lower weekly goal">
+                  <svg class="icon minus" aria-hidden="true"><use href="#i-minus" /></svg>
+                </button>
+                <div><b id="gv">3</b><span id="goalUnit">workouts a week</span></div>
+                <button class="pm act" id="gp" aria-label="Raise weekly goal">
+                  <svg class="icon plus" aria-hidden="true"><use href="#i-plus" /></svg>
+                </button>
+              </div>
+              <p class="fine">
+                Each completed workout adds one day to your streak. Rest days are fine. After your first week,
+                missing the weekly goal resets your streak on Monday.
+              </p>
+            </section>
+            <section class="panel card">
+              <h2>Workout preferences</h2>
+              <button class="pref" id="skin-pref">
+                <svg class="icon palette" aria-hidden="true"><use href="#i-palette" /></svg>Flame style
+                <span id="skin-name">Ember</span
+                ><svg class="icon chevron-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
+              </button>
+              <label class="pref"
+                ><svg class="icon timer" aria-hidden="true"><use href="#i-timer" /></svg>Rest between
+                exercises<select id="rest-time" aria-label="Rest between exercises">
+                  <option value="0">Off</option>
+                  <option value="30">30 sec</option>
+                  <option value="45">45 sec</option>
+                  <option value="60">1 min</option>
+                  <option value="90">1 min 30</option>
+                  <option value="120">2 min</option>
+                  <option value="180">3 min</option>
+                </select></label
+              >
+              <button class="pref" id="sound-pref">
+                <svg class="icon volume-2" aria-hidden="true"><use href="#i-volume-2" /></svg>Workout
+                sounds<span id="sound-status">Off</span><span class="switch"></span>
+              </button>
+            </section>
+            <section id="accw" class="panel card" hidden>
+              <h2>Account</h2>
+              <p class="fine" id="who"></p>
+              <div class="row">
+                <button class="btn pri" id="signin">Sign in with Google</button
+                ><button class="btn" id="signout">Sign out</button>
+              </div>
+            </section>
+            <section class="panel card">
+              <h2>Backup</h2>
+              <p class="fine" id="where"></p>
+              <div class="row">
+                <button class="btn act" id="bk">
+                  <svg class="icon copy" aria-hidden="true"><use href="#i-copy" /></svg>Copy backup</button
+                ><button class="btn act" id="rs">
+                  <svg class="icon history" aria-hidden="true"><use href="#i-history" /></svg>Restore
+                </button>
+              </div>
+              <textarea id="bt" readonly hidden aria-label="Backup text"></textarea>
+              <div id="rw" hidden>
+                <textarea id="rt" aria-label="Paste a backup" placeholder="Paste a backup here"></textarea>
+                <div class="row">
+                  <button class="btn" id="rpaste">Paste</button
+                  ><button class="btn pri" id="rgo">Restore backup</button>
+                </div>
+              </div>
+            </section>
+            <section class="panel card" id="install" hidden>
+              <h2>Install Streak</h2>
+              <p class="fine" id="instt"></p>
+              <button class="btn" id="install-btn" hidden>
+                <svg class="icon download" aria-hidden="true"><use href="#i-download" /></svg>Install app
+              </button>
+            </section>
+          </div>
+          <section class="panel card" id="editor">
+            <div class="spread">
+              <h2>Exercises</h2>
+              <button class="pill act" id="add">
+                <svg class="icon plus" aria-hidden="true"><use href="#i-plus" /></svg>Add exercise
+              </button>
+            </div>
+            <p class="fine">
+              Edit names, reps and notes. Your routine sorts by exercise type. Pick a type to override
+              automatic sorting.
+            </p>
+            <div id="ed"></div>
+            <div class="row" id="eb" hidden>
+              <button class="btn grow" id="cx">Cancel</button
+              ><button class="btn pri grow act" id="sv">Save changes</button>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <dialog id="modal" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title"></h2>
+        <button class="round" id="close" aria-label="Close">
+          <svg class="icon x" aria-hidden="true"><use href="#i-x" /></svg>
+        </button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <div id="gate" hidden>
+      <div class="gi">
+        <div class="buddy" id="gate-flame"></div>
+        <h1>Workout streak</h1>
+        <p>Sign in with Google to save your workouts to your account.</p>
+        <p id="gnote" hidden>Your workouts on this device will move into your account.</p>
+        <p id="gmsg" role="alert"></p>
+        <button class="primary" id="gbtn">Continue with Google</button>
+        <button class="btn" id="gskip" hidden>Use without signing in for now</button>
+      </div>
+    </div>
+    <div id="toast" role="status" hidden></div>
+    <script src="moves.js"></script>
+    <script src="flame.js"></script>
+    <script src="app.js"></script>
+  </body>
 </html>
