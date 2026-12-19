@@ -54,7 +54,7 @@
     <!--/pwa-->
     <link rel="stylesheet" href="styles.css" />
   </head>
-  <body class="wait">
+  <body class="wait locked">
     <svg width="0" height="0" aria-hidden="true" style="position: absolute">
       <defs>
         <symbol id="i-mark" viewBox="0 0 41 42">
@@ -345,7 +345,8 @@
           </button>
         </nav>
         <div class="tools">
-          <button id="timer" class="pill">
+          <button class="pill" id="membership" aria-label="View membership plans">Free</button>
+          <button aria-label="Rest timer" id="timer" data-plus class="pill">
             <svg class="icon timer" aria-hidden="true"><use href="#i-timer" /></svg><span>Rest timer</span>
           </button>
           <button id="audio" class="round" aria-label="Workout sounds" aria-pressed="false">
@@ -423,7 +424,18 @@
             <div id="wk" aria-label="This week"></div>
           </div>
         </aside>
-        <div class="routine">
+        <div class="checkin" id="free-home">
+          <div class="eyebrow" id="short-date"></div>
+          <h1 id="checkin-title">Today’s check-in</h1>
+          <p class="fine" id="checkin-copy">Finished a workout? Count it toward your weekly goal.</p>
+          <button id="checkin" class="primary act"></button>
+          <div id="quick-status" aria-live="polite"></div>
+          <button id="compare" class="plus-promo">
+            <span><b>Streak Plus</b><small>Custom workouts, guided sets and rep tracking</small></span>
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg>
+          </button>
+        </div>
+        <div class="routine" data-plus>
           <div class="spread routine-top">
             <div>
               <div class="eyebrow" id="date"></div>
@@ -432,6 +444,9 @@
             <button id="edit" class="edit">
               <svg class="icon pencil" aria-hidden="true"><use href="#i-pencil" /></svg>Edit
             </button>
+          </div>
+          <div id="already-counted" hidden>
+            Today’s check-in counts toward your streak. <button id="undo-quick">Undo check-in</button>
           </div>
           <div class="track">
             <div class="bar" id="bar"><i></i></div>
@@ -480,7 +495,7 @@
               <div id="medals"></div>
             </div>
           </div>
-          <div class="panel card">
+          <div class="panel card" data-plus>
             <h2>Rep history</h2>
             <p class="fine">Select an exercise to see your logged reps.</p>
             <ul id="trend"></ul>
@@ -489,6 +504,17 @@
       </section>
       <section id="v-set" hidden aria-labelledby="settings-title">
         <h1 id="settings-title">Settings</h1>
+        <section class="panel card member-panel">
+          <div>
+            <div class="eyebrow" id="membership-name"></div>
+            <h2 id="who"></h2>
+            <p class="fine" id="identity"></p>
+          </div>
+          <div class="row">
+            <button class="btn pri" id="manage-plan">View plans</button
+            ><button class="btn" id="signout">Sign out</button>
+          </div>
+        </section>
         <div class="cols">
           <div>
             <section class="panel card" aria-labelledby="appearance-title">
@@ -520,7 +546,7 @@
                 <h2 id="alerts-title">Notifications</h2>
                 <button class="alert-test" id="test-alert" hidden>Test alert</button>
               </div>
-              <button class="pref" id="alert-rest" aria-pressed="false">
+              <button class="pref" data-plus id="alert-rest" aria-pressed="false">
                 <svg class="icon" aria-hidden="true"><use href="#i-timer" /></svg>
                 Rest timer alerts<span class="switch" aria-hidden="true"></span>
               </button>
@@ -568,7 +594,7 @@
                 <span id="skin-name">Ember</span
                 ><svg class="icon chevron-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
               </button>
-              <label class="pref"
+              <label class="pref" data-plus
                 ><svg class="icon timer" aria-hidden="true"><use href="#i-timer" /></svg>Rest between
                 exercises<select id="rest-time" aria-label="Rest between exercises">
                   <option value="0">Off</option>
@@ -585,14 +611,7 @@
                 sounds<span id="sound-status">Off</span><span class="switch"></span>
               </button>
             </section>
-            <section id="accw" class="panel card" hidden>
-              <h2>Account</h2>
-              <p class="fine" id="who"></p>
-              <div class="row">
-                <button class="btn pri" id="signin">Sign in with Google</button
-                ><button class="btn" id="signout">Sign out</button>
-              </div>
-            </section>
+
             <section class="panel card">
               <h2>Backup</h2>
               <p class="fine" id="where"></p>
@@ -620,7 +639,7 @@
               </button>
             </section>
           </div>
-          <section class="panel card" id="editor">
+          <section class="panel card" id="editor" data-plus>
             <div class="spread">
               <h2>Exercises</h2>
               <button class="pill act" id="add">
@@ -651,21 +670,65 @@
       </div>
       <div id="content"></div>
     </dialog>
-    <div id="gate" hidden>
+    <section id="gate" aria-labelledby="join-title">
       <div class="gi">
-        <div class="buddy" id="gate-flame"></div>
-        <h1>Workout streak</h1>
-        <p>Sign in with Google to save your workouts to your account.</p>
-        <p id="gnote" hidden>Your workouts on this device will move into your account.</p>
-        <p id="gmsg" role="alert"></p>
-        <button class="primary" id="gbtn">Continue with Google</button>
-        <button class="btn" id="gskip" hidden>Use without signing in for now</button>
+        <div class="join-art">
+          <div class="brand">
+            <svg class="icon mark" aria-hidden="true"><use href="#i-mark" /></svg>Streak
+          </div>
+          <div id="gate-flame" aria-hidden="true"></div>
+        </div>
+        <div class="join-body">
+          <h1 id="join-title">Streak</h1>
+          <form id="preview-form" hidden>
+            <p class="fine">
+              Phone preview · Saved in this browser only. Use a unique test password. There’s no password
+              reset.
+            </p>
+            <label
+              >Username<input
+                id="profile-name"
+                required
+                minlength="2"
+                maxlength="24"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                placeholder="Choose a name"
+            /></label>
+            <label
+              >Test password<input
+                id="profile-pass"
+                type="password"
+                required
+                minlength="8"
+                maxlength="128"
+                autocomplete="new-password"
+                placeholder="8 or more characters"
+            /></label>
+            <label id="import-old" hidden
+              ><input id="import-check" type="checkbox" />Copy my existing workouts from this browser</label
+            >
+            <button class="primary" id="join" type="submit">Create free account</button>
+            <button type="button" id="switch-login" class="textbtn">Sign in</button>
+          </form>
+          <div id="google-form" hidden>
+            <p class="fine">
+              Keep your streak across devices. A free account is created the first time you sign in.
+            </p>
+            <button class="primary" id="gbtn">Continue with Google</button>
+          </div>
+          <div id="gmsg" role="status">Opening Streak…</div>
+          <button class="btn" id="retry-login" hidden>Try again</button>
+          <p class="join-note">Streak tracking is free. No card required.</p>
+        </div>
       </div>
-    </div>
+    </section>
     <div id="toast" role="status" hidden></div>
     <script src="moves.js"></script>
     <script src="catalog.js"></script>
     <script src="flame.js"></script>
+    <script src="accounts.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

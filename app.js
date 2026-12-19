@@ -1,4 +1,4 @@
-{
+function runStreak(account) {
   const $ = (s) => document.querySelector(s),
     $$ = (s) => document.querySelectorAll(s);
   const esc = (s) =>
@@ -20,28 +20,12 @@
   let reduce = motionPreference.matches;
   const CROSS = '<svg class="icon x" aria-hidden="true"><use href="#i-x"/></svg>';
   const TITLES = { today: 'Today', prog: 'Progress', set: 'Settings' };
-  const LS = 'workout-streak-v1',
+  const LS = 'streak-' + (account.preview ? 'preview-' : 'google-') + account.uid,
     DAYKEY = /^\d{4}-\d\d-\d\d$/;
-  // Inside Claude the page runs in a frame and saves to the Claude account. On its own (the home screen app)
-  // it saves on the phone, and with config.js filled in, to the person's Google account through Firebase.
-  const framed =
-    !!window.claude &&
-    (() => {
-      try {
-        return window.self !== window.top;
-      } catch (e) {
-        return true;
-      }
-    })();
-  const standalone =
-    !framed && (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches);
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const ios =
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const CFG = window.STREAK_CONFIG || {};
-  const cloudOn = !framed && !!(CFG.firebase && CFG.firebase.apiKey && CFG.googleClientId);
-  const FBV = 'https://www.gstatic.com/firebasejs/13.4.0/';
-
   // Exercise order: power moves while fresh, then big lower-body lifts, then upper-body compounds
   // (chest and back before shoulders, alternating push and pull), then small muscles, core, cardio last.
   // [label, group, size within group, movement pattern]
@@ -127,19 +111,8 @@
     days: {},
     pu: 0,
     ready: false,
-    mode: 'off',
-    uid: null,
-    email: '',
-    mirrorUid: null,
   };
-  const Q = {},
-    CT = {};
-  let planRef = null,
-    daysCol = null,
-    FB = null,
-    shown = tk(),
-    timer = 0,
-    lt = 0,
+  let shown = tk(),
     dirty = false,
     tt = 0;
 
@@ -169,6 +142,7 @@
     ),
     labels: d.labels || {},
     complete: !!d.complete,
+    quick: !!d.quick && !!d.complete,
     u: +d.u || 0,
   });
 
@@ -322,7 +296,7 @@
     modal = $('#modal'),
     content = $('#content');
   G.innerHTML = Flame.drawing();
-  $('#gate-flame').innerHTML = Flame.drawing();
+
   // A stride lasts a full left-right cycle. Angles are absolute, so a shin can
   // fold back independently and the sole can level out before ground contact.
   const toon = G.querySelector('.toon');
@@ -649,9 +623,12 @@
       day: 'numeric',
     });
     hero(st);
-    list();
+    renderCheckin(st);
+    if (account.plus) {
+      list();
+      trend();
+    }
     hist(st);
-    trend();
     medals(st);
     $('#s1').textContent = st.s;
     $('#s2').textContent = st.best;
@@ -660,112 +637,37 @@
     document.body.classList.toggle('wait', !S.ready);
   }
 
-  // Saving. Claude account: one write at a time per document. Google account: Firestore keeps its own
-  // offline queue, so writes are sent without waiting. Phone: one small record, also kept as a copy when signed in.
-  function save(p, data, ms) {
-    const q = Q[p] || (Q[p] = { busy: false, next: null, t: 0 });
-    q.next = JSON.parse(JSON.stringify(data));
-    clearTimeout(q.t);
-    q.t = setTimeout(() => flush(p), ms);
-  }
-  async function flush(p, again) {
-    const q = Q[p];
-    clearTimeout(q.t);
-    if (q.busy || !q.next) return;
-    const data = q.next;
-    q.next = null;
-    q.busy = true;
-    let ok = true;
-    try {
-      await (p === 'plan' ? planRef : daysCol.doc(p.slice(5))).set(data);
-    } catch (err) {
-      ok = false;
-      if (err && err.code === 'unavailable' && !again) {
-        q.busy = false;
-        if (!q.next) q.next = data;
-        q.t = setTimeout(() => flush(p, 1), 700 + Math.random() * 900);
-        return;
-      }
-      note(
-        err && err.code === 'quota_exceeded'
-          ? 'Storage is full, so that change wasn’t saved.'
-          : 'Couldn’t save that change — check your connection.',
-        1,
-      );
-    }
-    q.busy = false;
-    if (ok && $('#note').dataset.err) note('');
-    if (q.next) flush(p);
-  }
-  function saveLocal() {
-    clearTimeout(lt);
-    lt = 0;
-    try {
-      localStorage.setItem(
-        LS,
-        JSON.stringify({ v: 2, uid: S.uid, ex: S.ex, goals: S.goals, days: S.days, pu: S.pu }),
-      );
-    } catch (e) {
-      note('Couldn’t save on this device — storage may be full.', 1);
-    }
-  }
-  const queueLocal = () => {
-    clearTimeout(lt);
-    lt = setTimeout(saveLocal, 150);
-  };
-  const planBody = () => ({ ex: S.ex, goals: S.goals, u: S.pu, v: 2 });
-  const cloudRef = (p) =>
-    p === 'plan' ? FB.F.doc(FB.db, 'users', S.uid) : FB.F.doc(FB.db, 'users', S.uid, 'days', p.slice(5));
-  const syncErr = () => note('Couldn’t sync to your account — your changes are saved on this phone.', 1);
-  function cloudWrite(p) {
-    if (!FB || !S.uid) return;
-    const data = p === 'plan' ? planBody() : S.days[p.slice(5)];
-    if (!data) return;
-    FB.F.setDoc(cloudRef(p), JSON.parse(JSON.stringify(data))).catch(syncErr);
-  }
-  function cloudSet(p, ms) {
-    clearTimeout(CT[p]);
-    CT[p] = setTimeout(() => {
-      delete CT[p];
-      cloudWrite(p);
-    }, ms);
-  }
-  function pushMany(paths) {
-    if (!FB || !S.uid) return;
-    for (let i = 0; i < paths.length; i += 400) {
-      const b = FB.F.writeBatch(FB.db);
-      for (const p of paths.slice(i, i + 400)) {
-        const data = p === 'plan' ? planBody() : S.days[p.slice(5)];
-        if (data) b.set(cloudRef(p), JSON.parse(JSON.stringify(data)));
-      }
-      b.commit().catch(syncErr);
-    }
+  const snapshot = () => ({ v: 2, ex: S.ex, goals: S.goals, days: S.days, pu: S.pu });
+  const pending = new Set();
+  function persist(part) {
+    const job = account.save(snapshot(), part);
+    pending.add(job);
+    job.then(
+      () => pending.delete(job),
+      (e) => {
+        pending.delete(job);
+        note(
+          account.preview && e.message?.startsWith('Another tab')
+            ? e.message
+            : 'Couldn’t save a change. Keep this page open and copy a backup in Settings.',
+          1,
+        );
+      },
+    );
+    return job;
   }
   function savePlan() {
     S.pu = Date.now();
-    if (S.mode === 'db') save('plan', { ex: S.ex, goals: S.goals, v: 1 }, 500);
-    else if (S.mode === 'cloud') {
-      queueLocal();
-      cloudSet('plan', 500);
-    } else if (S.mode === 'local') queueLocal();
+    persist('profile');
   }
-  function saveDay(k, ms) {
+  function saveDay(k) {
     if (S.days[k]) S.days[k].u = Date.now();
-    if (S.mode === 'db') save('days/' + k, S.days[k], ms);
-    else if (S.mode === 'cloud') {
-      queueLocal();
-      cloudSet('days/' + k, ms);
-    } else if (S.mode === 'local') queueLocal();
+    persist(k);
   }
-  const flushAll = () => {
-    for (const p in Q) flush(p);
-    for (const p in CT) {
-      clearTimeout(CT[p]);
-      delete CT[p];
-      cloudWrite(p);
-    }
-    if (lt) saveLocal();
-  };
+  async function flushAll() {
+    await Promise.all([...pending]);
+    await account.flush();
+  }
 
   function goal(dl) {
     if (!S.ready) return;
@@ -880,6 +782,7 @@
     setDirty(true);
   }
   function addRow(name = '') {
+    if (!account.plus) return;
     const id = 'x' + Date.now().toString(36);
     $('#ed').insertAdjacentHTML('beforeend', erow({ id, name, note: '', reps: 10, type: 'auto' }));
     setDirty(true);
@@ -889,6 +792,7 @@
     return r;
   }
   function browseArt(r = null) {
+    if (!account.plus) return;
     const current = r ? draft(r) : null;
     const hasName = !!current?.name;
     const title = hasName ? 'Choose illustration' : 'Exercise library';
@@ -1046,11 +950,12 @@
     $('#eb').hidden = !d;
   }
   function buildEditor() {
+    if (!account.plus) return;
     $('#ed').innerHTML = order(S.ex).map(erow).join('');
     setDirty(false);
   }
   function saveEdit() {
-    if (!S.ready) return;
+    if (!S.ready || !account.plus) return;
     for (const el of $$('#ed .en'))
       if (!el.value.trim()) {
         toast('Enter an exercise name');
@@ -1097,7 +1002,7 @@
         }
       }
       saveDay(k, 0);
-      const c = ex.every((x) => d.done[x.id] != null);
+      const c = !!d.quick || ex.every((x) => d.done[x.id] != null);
       if (c !== d.complete) {
         S.days[k] = { ...d, complete: c };
         saveDay(k, 0);
@@ -1111,23 +1016,161 @@
   }
 
   function backupUI() {
-    $('#where').textContent =
-      S.mode === 'db'
-        ? 'Your workouts are saved to your Claude account. Copy a backup to move them into the phone app.'
-        : S.mode === 'cloud'
-          ? `Your workouts are saved to your Google account${S.email ? ' (' + S.email + ')' : ''}. A backup is an extra copy you can keep in Notes.`
-          : S.mode === 'local'
-            ? cloudOn
-              ? 'You’re not signed in, so your workouts are only saved on this phone.'
-              : 'Your workouts are saved in this browser. Copy a backup before switching devices or clearing browser data.'
-            : 'Saving is off in this view.';
-    $('#rs').hidden = S.mode !== 'local' && S.mode !== 'cloud';
-    $('#accw').hidden = !cloudOn;
-    $('#who').textContent =
-      S.mode === 'cloud' ? `Signed in as ${S.email || 'your Google account'}` : 'Not signed in.';
-    $('#signin').hidden = S.mode === 'cloud';
-    $('#signout').hidden = S.mode !== 'cloud';
+    $('#where').textContent = account.preview
+      ? 'This preview lives in this browser. Copy a backup before clearing site data or switching devices. Backups contain your workout history in plain text.'
+      : 'Copy your streak and workouts to a private backup. Membership stays with your Google account.';
+    $('#who').textContent = account.name;
+    $('#identity').textContent = account.preview
+      ? 'Preview account · This browser only'
+      : 'Signed in with Google';
   }
+  function membership() {
+    const plus = account.plus;
+    document.body.classList.toggle('free', !plus);
+    $('#free-home').hidden = plus;
+    $('#v-today').setAttribute('aria-labelledby', plus ? 'workout-title' : 'checkin-title');
+    $('#membership').textContent = plus ? 'Plus' : 'Free';
+    $('#membership-name').textContent = plus ? 'Streak Plus' : 'Streak Free';
+    $('#manage-plan').textContent = plus ? 'Manage plan' : 'View plans';
+    alerts.refresh();
+    if (!plus && clock) resetClock();
+    if (!plus && modal.open && !['plans', 'history', 'skin'].includes(view)) closePanel();
+    if (view === 'plans' && modal.open && !$('#plan-action')?.disabled) plans();
+    if (plus && !dirty) buildEditor();
+    if (!plus && dirty) setDirty(false);
+    render();
+  }
+  function renderCheckin(st) {
+    const d = S.days[st.t],
+      done = !!d?.complete;
+    $('#short-date').textContent = $('#date').textContent;
+    $('#checkin-title').textContent = done ? 'Checked in' : 'Today’s check-in';
+    $('#checkin-copy').textContent = done
+      ? st.week >= st.goal
+        ? 'Weekly goal reached.'
+        : st.week + ' of ' + st.goal + ' workouts this week.'
+      : 'One tap counts today toward your weekly goal.';
+    $('#checkin').innerHTML = done
+      ? icon('circle-check') + 'Workout logged'
+      : 'Log today’s workout' + icon('check');
+    $('#checkin').disabled = done;
+    $('#quick-status').innerHTML = d?.quick
+      ? '<button class="textbtn" id="undo-log">Undo check-in</button>'
+      : '';
+    $('#already-counted').hidden = !d?.quick;
+  }
+  function checkin(undo) {
+    if (!S.ready) return;
+    const k = tk(),
+      day = S.days[k];
+    if (undo ? !day?.quick : account.plus || day?.complete) return;
+    S.days[k] = {
+      date: k,
+      done: day?.done || {},
+      labels: day?.labels || {},
+      complete: !undo,
+      quick: !undo,
+      u: Date.now(),
+    };
+    saveDay(k);
+    render();
+    if (!undo) {
+      react('cheer');
+      chime('check');
+    }
+    toast(undo ? 'Check-in removed' : 'Workout logged');
+  }
+  $('#checkin').onclick = () => checkin(false);
+  $('#quick-status').onclick = (e) => {
+    if (e.target.closest('#undo-log')) checkin(true);
+  };
+  $('#undo-quick').onclick = () => checkin(true);
+  function plans() {
+    const plus = account.plus;
+    const preview = account.preview;
+    const sub = account.subscription;
+    const action = preview
+      ? plus
+        ? 'Switch to Free'
+        : 'Try Plus for free'
+      : plus || sub?.needsPortal
+        ? 'Manage subscription'
+        : 'Continue to checkout';
+    const renewal =
+      plus && sub?.cancelAtEnd && sub.until
+        ? 'Access ends ' + sub.until.toDate().toLocaleDateString() + '.'
+        : '';
+    openPanel(
+      'plans',
+      'Your plan',
+      `
+      <section class="plan-option ${plus ? '' : 'current'}">
+        <div class="spread"><h3>Free</h3><strong>$0</strong></div>
+        <p>One-tap check-ins, streak history, weekly goals and reminders.</p>
+        ${plus ? '' : '<span>Current plan</span>'}
+      </section>
+      <section class="plan-option ${plus ? 'current' : ''}">
+        <div class="spread"><h3>Streak Plus</h3><strong>$2.99 <small>/ month</small></strong></div>
+        <p>Everything in Free, plus custom routines, 207 illustrated exercises, guided workouts, rest timers and rep history.</p>
+        ${plus ? '<span>Current plan</span>' : ''}
+      </section>
+      <p class="fine" id="pay-info">${preview ? 'Preview only. No card, charges or automatic renewal. Switch back anytime.' : renewal || (sub?.needsPortal ? 'Manage your existing subscription in Stripe.' : 'USD 2.99 per month. Renews monthly until canceled. Manage or cancel through Stripe in Settings.')}</p>
+      <button class="primary" id="plan-action">${action}${icon('arrow')}</button>
+      <p class="fine" id="pay-error" role="alert" hidden></p>
+      <button class="textbtn" data-action="close">${plus ? 'Keep Plus' : 'Stay on Free'}</button>`,
+    );
+    $('#plan-action').onclick = async (event) => {
+      const button = event.currentTarget;
+      if (dirty && !confirm('Changing plans will discard unsaved routine edits. Continue?')) return;
+      button.disabled = true;
+      try {
+        await flushAll();
+        if (preview) {
+          account.plus = !plus;
+          try {
+            await persist('membership');
+          } catch (error) {
+            account.plus = plus;
+            throw error;
+          }
+          closePanel();
+          buildEditor();
+          membership();
+          show('today');
+          toast(account.plus ? 'Plus preview on · No charge' : 'Switched to Free');
+        } else {
+          await account.billing(plus || sub?.needsPortal ? 'portal' : 'checkout');
+        }
+      } catch {
+        if ($('#pay-error')) {
+          $('#pay-error').hidden = false;
+          $('#pay-error').textContent = preview
+            ? 'Couldn’t save the change. Check storage and retry.'
+            : 'Couldn’t open Stripe. Try again in a moment.';
+          button.disabled = false;
+        }
+      }
+    };
+  }
+  for (const selector of ['#membership', '#manage-plan', '#compare']) $(selector).onclick = plans;
+  $('#signout').onclick = async () => {
+    if (dirty && !confirm('Sign out and discard unsaved routine edits?')) return;
+    $('#signout').disabled = true;
+    try {
+      try {
+        await flushAll();
+      } catch {
+        if (!confirm('Some edits are unsaved. Sign out anyway?')) {
+          $('#signout').disabled = false;
+          return;
+        }
+      }
+      await account.signOut();
+    } catch {
+      $('#signout').disabled = false;
+      toast('Check your connection and try signing out again.');
+    }
+  };
 
   function show(v) {
     for (const k in TITLES) {
@@ -1146,219 +1189,8 @@
       else b.removeAttribute('aria-current');
     });
     document.title = TITLES[v] + ' — Streak';
-    if (v === 'set' && !dirty) buildEditor();
+    if (v === 'set' && account.plus && !dirty) buildEditor();
     window.scrollTo(0, 0);
-  }
-
-  // ---------- Google account (Firebase) ----------
-  const homeUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
-  const rnd = () =>
-    Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
-  function gate(state, msg) {
-    $('#gate').hidden = state === 'off';
-    $('#gmsg').textContent = msg || '';
-    $('#gbtn').disabled = state === 'busy';
-    $('#gbtn').textContent = state === 'busy' ? 'Signing you in…' : 'Continue with Google';
-    $('#gskip').hidden = state !== 'error';
-    $('#gnote').hidden = !Object.keys(S.days).length || !!S.mirrorUid;
-  }
-  // Google sends the person back to this page with a signed ID token. iPhone home screen apps can't finish
-  // a sign-in popup, so this uses a full-page redirect and hands the token to Firebase.
-  function google() {
-    const st = { nonce: rnd(), state: rnd() };
-    try {
-      localStorage.setItem(LS + '-oauth', JSON.stringify(st));
-    } catch (e) {}
-    const p = new URLSearchParams({
-      client_id: CFG.googleClientId,
-      redirect_uri: homeUrl(),
-      response_type: 'id_token',
-      scope: 'openid email profile',
-      nonce: st.nonce,
-      state: st.state,
-      prompt: 'select_account',
-    });
-    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + p;
-  }
-  function takeHash() {
-    if (!/(^|[#&])(id_token|error)=/.test(location.hash)) return null;
-    const q = new URLSearchParams(location.hash.slice(1));
-    history.replaceState(null, '', homeUrl());
-    let st = {};
-    try {
-      st = JSON.parse(localStorage.getItem(LS + '-oauth') || '{}');
-      localStorage.removeItem(LS + '-oauth');
-    } catch (e) {}
-    if (q.get('error'))
-      return {
-        err: q.get('error') === 'access_denied' ? 'Sign-in was cancelled.' : 'Google said: ' + q.get('error'),
-      };
-    const t = q.get('id_token');
-    if (!t || !st.state || q.get('state') !== st.state) return { err: 'Sign-in didn’t finish. Try again.' };
-    try {
-      const b = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-      if (JSON.parse(atob(b)).nonce !== st.nonce) throw 0;
-    } catch (e) {
-      return { err: 'Sign-in didn’t finish. Try again.' };
-    }
-    return { token: t };
-  }
-  async function loadFB() {
-    const [A, Au, F] = await Promise.all([
-      import(FBV + 'firebase-app.js'),
-      import(FBV + 'firebase-auth.js'),
-      import(FBV + 'firebase-firestore.js'),
-    ]);
-    const app = A.initializeApp(CFG.firebase);
-    const auth = Au.initializeAuth(app, {
-      persistence: [Au.indexedDBLocalPersistence, Au.browserLocalPersistence],
-    });
-    const db = F.initializeFirestore(app, { localCache: F.persistentLocalCache() });
-    return { Au, F, auth, db };
-  }
-  // Newest copy wins, item by item, so nothing done on this phone or another one gets lost.
-  function merge(c) {
-    const up = [];
-    if (Array.isArray(c.ex) && (+c.u || 0) >= (S.pu || 0)) {
-      apply({ ex: c.ex, goals: c.goals });
-      S.pu = +c.u || 0;
-    } else up.push('plan');
-    const cd = c.days || {};
-    for (const k in cd) {
-      const d = cd[k];
-      if (!DAYKEY.test(k) || !d || !d.done || typeof d.done !== 'object') continue;
-      const l = S.days[k];
-      if (!l || (+d.u || 0) > (l.u || 0)) S.days[k] = cleanDay(k, d);
-    }
-    for (const k in S.days) {
-      const d = cd[k];
-      if (!d || (S.days[k].u || 0) > (+d.u || 0)) up.push('days/' + k);
-    }
-    return up;
-  }
-  async function enterCloud(u) {
-    if (S.mirrorUid && S.mirrorUid !== u.uid) {
-      S.ex = fresh();
-      S.goals = [{ from: '', goal: 3 }];
-      S.days = {};
-      S.pu = 0;
-    }
-    const firstTime = !S.mirrorUid;
-    S.uid = u.uid;
-    S.email = u.email || '';
-    S.mode = 'cloud';
-    S.ready = true;
-    S.mirrorUid = u.uid;
-    gate('off');
-    buildList();
-    render();
-    backupUI();
-    saveLocal();
-    const { F, db } = FB;
-    try {
-      const [ps, ds] = await Promise.all([
-        F.getDoc(F.doc(db, 'users', u.uid)),
-        F.getDocs(F.collection(db, 'users', u.uid, 'days')),
-      ]);
-      const c = { days: {} };
-      if (ps.exists()) Object.assign(c, ps.data());
-      ds.forEach((s) => {
-        c.days[s.id] = s.data();
-      });
-      const up = merge(c);
-      pushMany(up);
-      saveLocal();
-      buildList();
-      render();
-      if (firstTime && up.length > 1) toast('Your workouts are now saved to your account');
-    } catch (e) {
-      note('Can’t reach your account right now — showing what’s saved on this phone.', 1);
-    }
-  }
-  async function signOutNow() {
-    if (!FB) return;
-    if (!navigator.onLine) {
-      toast('Connect to the internet to sign out');
-      return;
-    }
-    flushAll();
-    try {
-      await Promise.race([FB.F.waitForPendingWrites(FB.db), new Promise((_, r) => setTimeout(r, 8000))]);
-    } catch (e) {
-      toast('Still saving — try again in a moment');
-      return;
-    }
-    await FB.Au.signOut(FB.auth);
-    try {
-      localStorage.removeItem(LS);
-    } catch (e) {}
-    location.reload();
-  }
-  function useLocal() {
-    S.mode = 'local';
-    S.ready = true;
-    gate('off');
-    buildList();
-    render();
-    backupUI();
-  }
-
-  async function startPhone() {
-    try {
-      const v = JSON.parse(localStorage.getItem(LS) || 'null');
-      if (v) {
-        apply(v);
-        S.mirrorUid = v.uid || null;
-      }
-    } catch (e) {}
-    try {
-      navigator.storage.persist().catch(() => {});
-    } catch (e) {}
-    if (!standalone && location.protocol !== 'file:') {
-      $('#instt').textContent = ios
-        ? 'In Safari, tap Share, then Add to Home Screen.'
-        : 'Choose Install app or Add to Home Screen from the browser menu, if available.';
-      $('#install').hidden = false;
-    }
-    if (
-      'serviceWorker' in navigator &&
-      (location.protocol === 'https:' ||
-        location.hostname === 'localhost' ||
-        location.hostname === '127.0.0.1')
-    )
-      navigator.serviceWorker.register('sw.js').catch(() => {});
-    buildList();
-    render();
-    if (!cloudOn) {
-      S.mode = 'local';
-      S.ready = true;
-      render();
-      backupUI();
-      return;
-    }
-    const ret = takeHash();
-    gate(ret && ret.token ? 'busy' : 'on', ret && ret.err);
-    try {
-      FB = await loadFB();
-    } catch (e) {
-      gate('error', 'Couldn’t load sign-in — check your connection.');
-      return;
-    }
-    let pending = !!(ret && ret.token);
-    FB.Au.onAuthStateChanged(FB.auth, (u) => {
-      if (u) {
-        if (S.uid !== u.uid) enterCloud(u);
-      } else if (!pending && S.mode !== 'local')
-        gate($('#gmsg').textContent ? 'error' : 'on', $('#gmsg').textContent);
-    });
-    if (pending) {
-      try {
-        await FB.Au.signInWithCredential(FB.auth, FB.Au.GoogleAuthProvider.credential(ret.token));
-      } catch (e) {
-        gate('error', 'Google sign-in isn’t working yet (' + ((e && e.code) || 'error') + ').');
-      }
-      pending = false;
-    }
   }
 
   // Local UI state stays separate from workout records and the account sync queue.
@@ -1427,10 +1259,11 @@
     openPanel(
       'history',
       dayName(k),
-      `<div class="summary">${icon(d?.complete ? 'circle-check' : 'calendar-days')}<div><h3>${title}</h3><p class="fine">${entries.length} exercise${entries.length === 1 ? '' : 's'} · ${sum} reps</p></div></div>${rows}${k === tk() && !d?.complete ? '<button class="primary" data-action="begin">' + (entries.length ? 'Continue' : 'Start') + ' workout</button>' : ''}`,
+      `<div class="summary">${icon(d?.complete ? 'circle-check' : 'calendar-days')}<div><h3>${title}</h3><p class="fine">${entries.length ? entries.length + ' exercise' + (entries.length === 1 ? '' : 's') + ' · ' + sum + ' reps' : d?.quick ? 'One-tap check-in' : 'No exercises logged'}</p></div></div>${rows}${account.plus && k === tk() && !d?.complete ? '<button class="primary" data-action="begin">' + (entries.length ? 'Continue' : 'Start') + ' workout</button>' : ''}`,
     );
   }
   function repLog(id) {
+    if (!account.plus) return;
     const e = S.ex.find((ex) => ex.id === id);
     if (!e) return;
     const ks = Object.keys(S.days)
@@ -1474,6 +1307,7 @@
     );
   }
   function toggle(id) {
+    if (!account.plus) return;
     const e = S.ex.find((x) => x.id === id);
     if (!e || !S.ready) return;
     const k = tk(),
@@ -1487,12 +1321,14 @@
       delete d.done[id];
       delete d.labels[id];
     }
-    d.complete = S.ex.every((x) => d.done[x.id] != null);
+    const detailed = S.ex.every((x) => d.done[x.id] != null);
+    d.quick = !!o?.quick && !detailed;
+    d.complete = d.quick || detailed;
     S.days[k] = d;
     saveDay(k, 0);
     render();
     if (on) {
-      if (d.complete) {
+      if (detailed) {
         if (clock) resetClock();
         react('cheer');
         win();
@@ -1503,6 +1339,7 @@
     } else react('', 200);
   }
   function bump(id, dl) {
+    if (!account.plus) return;
     const e = S.ex.find((x) => x.id === id);
     if (!e || !S.ready) return;
     const r = clamp(e.reps + dl, 1, 999);
@@ -1527,7 +1364,7 @@
 
   // The deadline is absolute so a sleeping tab doesn't slow down a rest.
   const clockKey = LS + '-timer';
-  let clock = read(clockKey),
+  let clock = account.plus ? read(clockKey) : null,
     selected = prefs.rest || 60;
   if (!clock || !Number.isFinite(clock.total) || clock.total <= 0 || !(clock.end > 0 || clock.left > 0))
     clock = null;
@@ -1562,7 +1399,7 @@
       input.value = options.time;
       const granted = supported && Notification.permission === 'granted';
       const denied = supported && Notification.permission === 'denied';
-      $('#test-alert').hidden = !options.daily && !options.rest;
+      $('#test-alert').hidden = !options.daily && !(options.rest && account.plus);
       $('#test-alert').textContent = supported && !granted && !denied ? 'Enable phone alerts' : 'Test alert';
       if (ios && !standalone)
         status.textContent =
@@ -1632,7 +1469,7 @@
       const elapsed = Date.now() - target().getTime();
       if (elapsed < 0 || elapsed >= 5 * 60000) return;
       const today = tk();
-      if (read(sentKey) === today || S.days[today]?.complete || read(LS)?.days?.[today]?.complete) return;
+      if (read(sentKey) === today || S.days[today]?.complete) return;
       // Skip an active workout. Only one reminder per local day, including reloads.
       if (clock || modal.open) return;
       if (document.hidden && (!supported || Notification.permission !== 'granted')) return;
@@ -1701,6 +1538,7 @@
     };
     refresh();
     return {
+      refresh,
       rest(end) {
         if (options.rest && Date.now() - end < 120000) {
           send('rest', 'Rest complete', 'Your rest timer has finished.');
@@ -1718,6 +1556,7 @@
     if (!moodT) idleFlame();
   }
   function startClock(sec, guide = false) {
+    if (!account.plus) return;
     primeSound();
     clock = { total: sec, end: Date.now() + sec * 1000, left: 0, guide };
     saveClock();
@@ -1774,6 +1613,7 @@
     }
   }
   function timerPanel(title) {
+    if (!account.plus) return;
     const guided = !!clock?.guide,
       up = nextExercise();
     openPanel(
@@ -1799,6 +1639,7 @@
   $('#timer').onclick = () => timerPanel();
   const nextExercise = () => order(S.ex).find((e) => S.days[tk()]?.done[e.id] == null);
   function begin() {
+    if (!account.plus) return;
     if (!S.ready) return;
     if (!nextExercise()) {
       inspect(tk());
@@ -1815,6 +1656,7 @@
     focusNext();
   }
   function focusNext() {
+    if (!account.plus) return;
     if (guideDate !== tk()) {
       closePanel();
       render();
@@ -1842,6 +1684,7 @@
     refreshReps(content, e);
   }
   function completeCurrent() {
+    if (!account.plus) return;
     if (guideDate !== tk() || !focused || focused !== nextExercise()?.id) {
       focusNext();
       return;
@@ -2029,7 +1872,7 @@
       toast('Long-press the box and tap Paste');
     }
   });
-  $('#rgo').addEventListener('click', () => {
+  $('#rgo').addEventListener('click', async () => {
     let v = null;
     try {
       v = JSON.parse($('#rt').value);
@@ -2049,13 +1892,44 @@
       toast('That doesn’t look like a backup');
       return;
     }
-    if (!window.confirm('Replace your current routine and workout history with this backup?')) return;
+    const partial = !account.preview && !account.plus;
+    if (
+      !window.confirm(
+        partial
+          ? 'Restore completed check-ins and weekly goals? Detailed routines stay in the backup.'
+          : account.preview
+            ? 'Replace your current routine and workout history with this backup?'
+            : 'Restore this routine and merge its workout dates into your account?',
+      )
+    )
+      return;
+    const original = snapshot();
+    if (!account.preview) {
+      const days = { ...S.days };
+      for (const [k, d] of Object.entries(v.days)) {
+        if (!partial) days[k] = d;
+        else if (d.complete && !days[k]?.complete)
+          days[k] = {
+            ...days[k],
+            done: days[k]?.done || {},
+            labels: days[k]?.labels || {},
+            complete: true,
+            quick: true,
+          };
+      }
+      v = { ...v, days, ex: partial ? S.ex : v.ex };
+    }
     apply(v);
     const now = Date.now();
     S.pu = now;
     for (const k in S.days) S.days[k].u = now;
-    saveLocal();
-    if (S.mode === 'cloud') pushMany(['plan', ...Object.keys(S.days).map((k) => 'days/' + k)]);
+    try {
+      await persist();
+    } catch {
+      apply(original);
+      toast('Restore could not finish. Check your backup.');
+      return;
+    }
     buildList();
     buildEditor();
     render();
@@ -2063,14 +1937,8 @@
     $('#rt').value = '';
     toast('Backup restored');
   });
-  $('#gbtn').addEventListener('click', google);
-  $('#signin').addEventListener('click', google);
-  $('#gskip').addEventListener('click', useLocal);
-  $('#signout').addEventListener('click', signOutNow);
-  addEventListener('pagehide', flushAll);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) flushAll();
-    else {
+    if (!document.hidden) {
       if (tk() !== shown) {
         shown = tk();
         if (modal.open) closePanel();
@@ -2087,54 +1955,36 @@
     }
   }, 30000);
 
-  async function boot() {
-    if (!framed) return startPhone();
-    buildList();
-    render();
-    note('Loading your progress…');
-    timer = setTimeout(() => {
-      if (!S.ready) note('Can’t reach your saved progress yet — check your connection.', 1);
-    }, 10000);
-    const off = (m) => {
-      clearTimeout(timer);
-      S.ready = true;
-      S.mode = 'off';
-      note(m, 1);
-      render();
-      backupUI();
-    };
-    try {
-      let c = window.claude;
-      for (let i = 0; !(c && c.use) && i < 30; i++) {
-        await new Promise((r) => setTimeout(r, 100));
-        c = window.claude;
-      }
-      const db = c && c.use ? await c.use('db') : null,
-        u = db ? await c.use('user') : null,
-        uid = u ? await u.id() : null;
-      if (!db || !uid) return off('Saving is off in this view, so checks and reps here won’t be kept.');
-      planRef = db.doc('data/users/' + uid + '/plan');
-      daysCol = planRef.collection('days');
-      const [p, ds] = await Promise.all([planRef.get(), daysCol.limit(1000).get()]);
-      const v = p.exists ? { ...(p.data() || {}) } : {},
-        days = {};
-      for (const s of ds.docs) days[s.id] = s.data();
-      v.days = days;
-      apply(v);
-      clearTimeout(timer);
-      S.ready = true;
-      S.mode = 'db';
-      note(
-        p.metadata.fromCache || ds.metadata.fromCache
-          ? 'Offline right now — showing your last saved copy.'
-          : '',
-      );
-      buildList();
-      render();
-      backupUI();
-    } catch (err) {
-      off('Couldn’t load your saved progress, so changes won’t be saved this visit.');
-    }
+  apply(account.data || {});
+  if (!standalone && location.protocol !== 'file:') {
+    $('#instt').textContent = ios
+      ? 'In Safari, tap Share, then Add to Home Screen.'
+      : 'Choose Install app or Add to Home Screen in your browser.';
+    $('#install').hidden = false;
   }
-  boot();
+  S.ready = true;
+  buildList();
+  backupUI();
+  membership();
+  $('#gate').hidden = true;
+  document.body.classList.remove('locked');
+  account.watch?.(membership, () => note('Couldn’t verify Plus. Your free streak is available.', 1));
+  const returned = new URL(location.href);
+  if (!account.preview && returned.searchParams.has('billing')) {
+    const result = returned.searchParams.get('billing');
+    history.replaceState(null, '', location.pathname);
+    toast(
+      result === 'cancel'
+        ? 'Checkout canceled'
+        : account.plus
+          ? 'Streak Plus is active'
+          : 'Checking your membership…',
+    );
+  }
 }
+Accounts.start()
+  .then(runStreak)
+  .catch((error) => {
+    console.error(error);
+    document.getElementById('gmsg').textContent = 'Couldn’t open Streak. Reload to try again.';
+  });

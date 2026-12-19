@@ -1,0 +1,51 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true;
+    }
+    function plus(uid) {
+      let access = /databases/$(database)/documents/entitlements/$(uid);
+      return exists(access) && get(access).data.plus == true && get(access).data.until > request.time;
+    }
+    match /entitlements/{uid} {
+      allow get: if owner(uid);
+      // The server alone manages this document and the private customer mapping.
+    }
+    match /users/{uid} {
+      function validProfile() {
+        let profile = request.resource.data;
+        return profile.keys().hasOnly(['ex','goals','pu'])
+          && profile.pu is number && profile.goals is list && profile.goals.size() > 0
+          && (!('ex' in profile) || (profile.ex is list && profile.ex.size() > 0));
+      }
+      allow get: if owner(uid);
+      allow create: if owner(uid) && validProfile()
+        && (!('ex' in request.resource.data) || plus(uid));
+      allow update: if owner(uid) && validProfile()
+        && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['goals','pu']) || plus(uid));
+      match /days/{day} {
+        function validDay() {
+          let v = request.resource.data;
+          return v.keys().hasOnly(['date','done','labels','complete','quick','u'])
+            && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && v.date == day
+            && v.done is map && v.labels is map && v.u is number
+            && v.complete is bool && v.quick is bool;
+        }
+        function checkIn() {
+          return request.resource.data.complete == request.resource.data.quick;
+        }
+        allow read: if owner(uid);
+        allow create: if owner(uid) && validDay() && ((
+          checkIn() && request.resource.data.done.size() == 0 && request.resource.data.labels.size() == 0
+        ) || plus(uid));
+        allow update: if owner(uid) && validDay() && ((
+          checkIn() && (resource.data.quick || !resource.data.complete)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quick','complete','u'])
+        ) || plus(uid));
+      }
+    }
+  }
+}

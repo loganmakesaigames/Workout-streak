@@ -1,0 +1,316 @@
+// The hosted preview and real Google accounts never share sessions or entitlements.
+const Accounts = (() => {
+  const $ = (id) => document.getElementById(id);
+  const cfg = window.STREAK_CONFIG || (location.protocol === 'file:' ? { mode: 'preview' } : {});
+  const legacyKey = 'workout-streak-v1';
+  const sessionKey = 'streak-preview-session';
+  const lastKey = 'streak-preview-name';
+  const prefix = 'streak-preview-v1:';
+  const encode = new TextEncoder();
+  const decode = new TextDecoder();
+  const random = (count) => crypto.getRandomValues(new Uint8Array(count));
+  const pack = (bytes) => {
+    let str = '';
+    for (let i = 0; i < bytes.length; i += 8192) str += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    return btoa(str);
+  };
+  const unpack = (str) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
+  function read(key, storage = localStorage) {
+    try {
+      return JSON.parse(storage.getItem(key));
+    } catch {
+      return null;
+    }
+  }
+  function message(value) {
+    $('gmsg').textContent = value;
+  }
+  function busy(value) {
+    $('join').disabled = $('switch-login').disabled = $('gbtn').disabled = value;
+    $('gate').setAttribute('aria-busy', String(value));
+  }
+  function fieldKey(name) {
+    return prefix + name.normalize('NFKC').toLowerCase();
+  }
+  // Passwords stay on this device. Only the tab session retains the unlocked key.
+  async function derive(pass, salt) {
+    const material = await crypto.subtle.importKey('raw', encode.encode(pass), 'PBKDF2', false, [
+      'deriveBits',
+    ]);
+    const key = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', salt: unpack(salt), iterations: 600000, hash: 'SHA-256' },
+      material,
+      256,
+    );
+    return pack(new Uint8Array(key));
+  }
+  async function vault(name, secret, salt, saved) {
+    const id = fieldKey(name);
+    const key = await crypto.subtle.importKey('raw', unpack(secret), 'AES-GCM', false, [
+      'encrypt',
+      'decrypt',
+    ]);
+    const algorithm = (iv) => ({ name: 'AES-GCM', iv, additionalData: encode.encode(id) });
+    const value = saved
+      ? JSON.parse(
+          decode.decode(await crypto.subtle.decrypt(algorithm(unpack(saved.iv)), key, unpack(saved.cipher))),
+        )
+      : {};
+    let revision = saved?.iv,
+      tail = Promise.resolve();
+    return {
+      preview: true,
+      uid: salt,
+      name: value.name || name,
+      data: value.data,
+      plus: value.plus === true,
+      save(snapshot) {
+        const bytes = encode.encode(JSON.stringify({ name: this.name, plus: this.plus, data: snapshot }));
+        const commit = async () => {
+          const iv = random(12);
+          const data = await crypto.subtle.encrypt(algorithm(iv), key, bytes);
+          if (read(id)?.iv !== revision)
+            throw Error('Another tab updated this profile. Reload to see its changes.');
+          const record = { salt, iv: pack(iv), cipher: pack(new Uint8Array(data)) };
+          localStorage.setItem(id, JSON.stringify(record));
+          revision = record.iv;
+        };
+        tail = tail.catch(() => {}).then(commit);
+        return tail;
+      },
+      flush: () => tail,
+      async signOut() {
+        sessionStorage.removeItem(sessionKey);
+        location.reload();
+      },
+    };
+  }
+  async function preview() {
+    if (!window.crypto?.subtle) throw Error('Open Streak over HTTPS to use preview accounts.');
+    const session = read(sessionKey, sessionStorage);
+    if (session?.name && session.secret) {
+      const record = read(fieldKey(session.name));
+      if (record) {
+        try {
+          return await vault(session.name, session.secret, record.salt, record);
+        } catch {
+          sessionStorage.removeItem(sessionKey);
+        }
+      }
+    }
+    const last = localStorage.getItem(lastKey);
+    const existing = read(legacyKey);
+    const canImport =
+      !existing?.uid && Array.isArray(existing?.ex) && !localStorage.getItem('streak-preview-imported');
+    let create = !last;
+    function display() {
+      $('preview-form').hidden = false;
+      $('join-title').textContent = create ? 'Create account' : 'Sign in';
+      $('join').textContent = create ? 'Create free account' : 'Sign in';
+      $('switch-login').textContent = create
+        ? 'Already have an account? Sign in'
+        : 'New here? Create an account';
+      $('profile-name').value = create ? '' : last || '';
+      $('profile-name').placeholder = create ? 'Choose a name' : 'Your username';
+      $('profile-pass').autocomplete = create ? 'new-password' : 'current-password';
+      $('profile-pass').value = '';
+      $('import-old').hidden = !create || !canImport;
+      $('import-check').checked = false;
+      message('');
+      busy(false);
+    }
+    display();
+    $('switch-login').onclick = () => {
+      create = !create;
+      display();
+    };
+    return new Promise((resolve) => {
+      $('preview-form').onsubmit = async (event) => {
+        event.preventDefault();
+        const name = $('profile-name').value.trim();
+        const pass = $('profile-pass').value;
+        if (!name || name.length < 2 || name.length > 24)
+          return message('Use a name with 2 to 24 characters.');
+        if (pass.length < 8) return message('Use at least 8 characters for this test password.');
+        const saved = read(fieldKey(name));
+        if (create && saved)
+          return message('That account is on this device. Sign in or choose a different name.');
+        if (!create && !saved) return message('No preview account with that name in this browser.');
+        const salt = saved?.salt || pack(random(16));
+        busy(true);
+        message(create ? 'Creating your account…' : 'Signing in…');
+        try {
+          const secret = await derive(pass, salt);
+          const account = await vault(name, secret, salt, saved);
+          if (create) {
+            const importing =
+              canImport && $('import-check').checked && !localStorage.getItem('streak-preview-imported');
+            account.data = importing ? existing : {};
+            await account.save(account.data);
+            if (importing) localStorage.setItem('streak-preview-imported', '1');
+          }
+          sessionStorage.setItem(sessionKey, JSON.stringify({ name, secret }));
+          localStorage.setItem(lastKey, name);
+          $('profile-pass').value = '';
+          resolve(account);
+        } catch (err) {
+          message(
+            err.name === 'OperationError'
+              ? 'Check your test password and try again.'
+              : 'Couldn’t open this account. Check that browser storage is available.',
+          );
+          busy(false);
+        }
+      };
+    });
+  }
+
+  async function google() {
+    if (!cfg.firebase?.projectId || !cfg.firebase.apiKey || !cfg.firebase.authDomain) {
+      throw Error('Google sign-in needs a configured Firebase project.');
+    }
+    const base = 'https://www.gstatic.com/firebasejs/13.4.0/firebase-';
+    const [App, Auth, F, Functions] = await Promise.all(
+      ['app', 'auth', 'firestore', 'functions'].map((id) => import(base + id + '.js')),
+    );
+    const app = App.initializeApp(cfg.firebase);
+    const auth = Auth.getAuth(app);
+    const db = F.getFirestore(app);
+    const billing = Functions.httpsCallable(Functions.getFunctions(app, 'us-central1'), 'streakBilling');
+    $('google-form').hidden = false;
+    $('join-title').textContent = 'Sign in to Streak';
+    await auth.authStateReady();
+    let user = auth.currentUser;
+    if (!user)
+      user = await new Promise((resolve) => {
+        message('');
+        busy(false);
+        $('gbtn').onclick = async () => {
+          busy(true);
+          message('Signing in…');
+          try {
+            const result = await Auth.signInWithPopup(auth, new Auth.GoogleAuthProvider());
+            resolve(result.user);
+          } catch (err) {
+            message(
+              err.code === 'auth/popup-blocked'
+                ? 'Open Streak in your browser and allow the Google window.'
+                : 'Sign-in didn’t finish. Try again.',
+            );
+            busy(false);
+          }
+        };
+      });
+    const uid = user.uid;
+    const owner = F.doc(db, 'users', uid);
+    const days = F.collection(owner, 'days');
+    const access = F.doc(db, 'entitlements', uid);
+    const [profile, history, subscription] = await Promise.all([
+      F.getDocFromServer(owner),
+      F.getDocsFromServer(days),
+      F.getDocFromServer(access),
+    ]);
+    const data = { ...profile.data(), days: {} };
+    history.forEach((row) => {
+      data.days[row.id] = row.data();
+    });
+    const valid = (record) => record?.plus === true && record.until?.toMillis?.() > Date.now();
+    const account = {
+      uid,
+      name: user.displayName || user.email || 'Streak member',
+      preview: false,
+      data,
+      plus: valid(subscription.data()),
+      subscription: subscription.data(),
+      async save(snapshot, part) {
+        if (auth.currentUser?.uid !== uid) throw Error('Sign in again.');
+        const { ex, goals, days: logs, pu } = snapshot;
+        if (part === 'profile')
+          return F.setDoc(owner, account.plus ? { ex, goals, pu } : { goals, pu }, { merge: true });
+        if (part) return F.setDoc(F.doc(days, part), logs[part]);
+        // Restore a backup in bounded batches. Free can restore check-ins and goals.
+        const items = Object.entries(logs);
+        for (let n = 0; n < Math.max(1, items.length); n += 400) {
+          const batch = F.writeBatch(db);
+          if (n === 0) batch.set(owner, account.plus ? { ex, goals, pu } : { goals, pu }, { merge: true });
+          for (const [day, entry] of items.slice(n, n + 400)) {
+            if (account.plus) batch.set(F.doc(days, day), entry);
+            else if (entry.complete && !data.days[day]?.complete)
+              batch.set(F.doc(days, day), {
+                date: day,
+                done: entry.done,
+                labels: entry.labels,
+                quick: true,
+                complete: true,
+                u: entry.u,
+              });
+          }
+          await batch.commit();
+        }
+      },
+      flush: () => F.waitForPendingWrites(db),
+      async signOut() {
+        await Auth.signOut(auth);
+        location.reload();
+      },
+      watch(change, error) {
+        let timer;
+        F.onSnapshot(
+          access,
+          (snap) => {
+            clearTimeout(timer);
+            const record = snap.data();
+            const update = () => {
+              account.subscription = record;
+              account.plus = valid(record);
+              change();
+            };
+            update();
+            if (account.plus) {
+              const expiry = record.until.toMillis();
+              const checkExpiry = () => {
+                if (expiry <= Date.now()) update();
+                else timer = setTimeout(checkExpiry, Math.min(expiry - Date.now(), 86400000));
+              };
+              checkExpiry();
+            }
+          },
+          () => {
+            account.plus = false;
+            change();
+            error();
+          },
+        );
+        Auth.onAuthStateChanged(auth, (current) => {
+          if (current?.uid !== uid) location.reload();
+        });
+      },
+      async billing(action) {
+        const { data: result } = await billing({ action });
+        const url = new URL(result.url);
+        if (!['https://checkout.stripe.com', 'https://billing.stripe.com'].includes(url.origin))
+          throw Error('Invalid billing destination');
+        location.assign(url.href);
+      },
+    };
+    return account;
+  }
+  async function start() {
+    $('gate-flame').innerHTML = Flame.drawing('', 0);
+    if ('serviceWorker' in navigator && ['http:', 'https:'].includes(location.protocol)) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+    try {
+      if (cfg.mode === 'preview') return await preview();
+      if (cfg.mode !== 'google') throw Error('Account configuration unavailable.');
+      return await google();
+    } catch (err) {
+      message('Unable to open your account. Check your connection and retry.');
+      $('retry-login').hidden = false;
+      $('retry-login').onclick = () => location.reload();
+      console.warn('Account initialization failed', err.code || err.name);
+      return new Promise(() => {});
+    }
+  }
+  return { start };
+})();

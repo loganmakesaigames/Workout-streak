@@ -1,0 +1,9 @@
+node_modules/
+.env*
+.secret*
+.firebase/
+.firebaserc
+*debug*.log
+*.pem
+*serviceAccount*.json
+*.private.json

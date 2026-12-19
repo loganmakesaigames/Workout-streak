@@ -2,7 +2,22 @@
 
 [Open Streak on your phone](https://loganmakesaigames.github.io/Workout-streak/)
 
-A mobile workout tracker. Tap the name or the circle to log an exercise, or choose **Start workout** for one exercise at a time. The timer counts down between exercises. Change the interval in **Settings** or turn it off. You can pause, extend or skip a break. The timer keeps its deadline across reloads, but background tabs and locked phones can delay alerts.
+## Phone preview
+
+Create an account with a username and unique test password. Accounts and workout records stay in the current browser. There is no password recovery. **Settings → Sign out** ends the current tab session. If you used the earlier version here, select the option to copy your workouts when you create your preview account. The original data stays on this device.
+
+| Plan | Included |
+| --- | --- |
+| Free · $0 | One-tap check-ins, weekly goals, streak history, milestones, daily reminders, themes and backups |
+| Streak Plus · $2.99 USD/month | Everything in Free, plus custom routines, the exercise library, guided workouts, rest timers and rep history |
+
+Tap the plan name in the header to switch between Free and Plus. The preview has no payment form, charges or automatic renewal. Sign-in with Google, cloud storage and subscription payments require a [separate backend deployment](backend/README.md).
+
+## Logging workouts
+
+On Free, tap **Log today’s workout**. Undo the check-in if needed. Logging exercises on the same day still counts as a single workout.
+
+On Plus, tap the name or the circle to log an exercise, or choose **Start workout** for one exercise at a time. The timer counts down between exercises. Change the interval in **Settings** or turn it off. You can pause, extend or skip a break. The timer keeps its deadline across reloads, but background tabs and locked phones can delay alerts.
 
 ## Appearance
 
@@ -10,7 +25,7 @@ In **Settings → Appearance**, choose **System**, **Light** or **Dark**. System
 
 ## Notifications
 
-Under **Settings → Notifications**, turn on rest timer alerts or a daily workout reminder. Both start off. You can change the local time, send a test alert, or turn either one off. Daily reminders skip completed days. On iPhone, launch Streak from the Home Screen to request permission.
+Under **Settings → Notifications**, turn on rest timer alerts or a daily workout reminder. Both start off. The rest timer is part of Plus. You can change the local time, send a test alert, or turn either one off. Daily reminders skip completed days. On iPhone, launch Streak from the Home Screen to request permission.
 
 The page needs to be running for these alerts. A suspended or closed browser cannot run the timers reliably. For a separate daily alarm, use **Add to calendar** and import the file into a calendar with alerts enabled. That recurring event is independent of Streak, so it repeats even on completed days. Manage it in your calendar.
 
@@ -29,7 +44,7 @@ Tap the flame to start a sprint. Try adding a rep, checking off an exercise or s
 - For a quick look, open index.html in a browser. No build step or package manager is needed.
 - To update the existing app, keep a copy of your data under **Settings → Backup** first. Host the contents of this folder together at the existing HTTPS address, preserving any customized config.js. Keep the fonts folder in place. The service worker caches the files for offline use after the first online visit.
 - On iPhone, open the hosted address in Safari and use **Share → Add to Home Screen**. On Android, use **Install app** or **Add to Home screen** in the browser.
-- Browser storage is separate across devices, sites and local files. To move workouts, use **Copy backup** in the old copy, then **Restore** in the new one. The existing workout-streak-v1 storage key and v2 backup format are retained. Color, sound and timer preferences stay on this device.
+- Browser storage is separate across devices, sites and local files. To move workouts, use **Copy backup** in the old copy, then **Restore** in the new one. The original workout-streak-v1 data can be copied on signup. The v2 backup format still works. Treat exported backups as private because they include workout history in plain text.
 
 ## Streak and history
 
@@ -43,5 +58,5 @@ Each day you finish the routine adds one to your streak. After the first week, r
 - catalog.js indexes the library and handles search and spelling corrections.
 - app.js handles the workout, timer, history, preferences and data.
 - manifest.webmanifest, sw.js and icon files make up the installable web app.
-- The supplied config.js has sign-in disabled. Google and Firebase integration remains optional. No hosted service is required for local tracking.
+- accounts.js handles preview and Google sign-in. The backend folder contains Firebase rules, Stripe functions and their tests.
 - Bundled fonts are DM Sans and Anton, licensed under the SIL Open Font License. Interface icons use Lucide. License files are included.
