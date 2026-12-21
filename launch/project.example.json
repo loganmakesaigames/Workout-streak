@@ -1,0 +1,18 @@
+{
+  "firebase": {
+    "apiKey": "",
+    "authDomain": "",
+    "projectId": "",
+    "storageBucket": "",
+    "messagingSenderId": "",
+    "appId": ""
+  },
+  "googleIOSClientId": "",
+  "apple": false,
+  "store": false,
+  "webSales": false,
+  "deletion": false,
+  "publisher": "",
+  "supportEmail": "",
+  "approvedPolicies": false
+}

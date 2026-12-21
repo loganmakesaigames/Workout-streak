@@ -2,6 +2,8 @@
 
 [Open Streak on your phone](https://loganmakesaigames.github.io/Workout-streak/)
 
+The [iPhone project and release instructions](launch/README.md) include Firebase emulator tests, native sign-in, local reminders and StoreKit. See the [store listing draft](launch/Store-listing.md). The public preview has no live subscriptions or cloud accounts.
+
 ## Phone preview
 
 Create an account with a username and unique test password. Accounts and workout records stay in the current browser. There is no password recovery. **Settings → Sign out** ends the current tab session. If you used the earlier version here, select the option to copy your workouts when you create your preview account. The original data stays on this device.

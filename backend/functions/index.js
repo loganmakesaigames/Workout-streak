@@ -1,18 +1,19 @@
 'use strict';
 const Stripe = require('stripe');
 const { initializeApp } = require('firebase-admin/app');
-const { getFirestore, Timestamp } = require('firebase-admin/firestore');
+const { getFirestore } = require('firebase-admin/firestore');
 const { onCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret, defineString, defineBoolean } = require('firebase-functions/params');
 const { identity, isMonthly, project } = require('./plans');
+const { readState, writeState } = require('./membership');
 
 initializeApp();
 const db = getFirestore();
 const secret = defineSecret('STRIPE_SECRET_KEY');
 const signature = defineSecret('STRIPE_WEBHOOK_SECRET');
-const price = defineString('STREAK_PRICE_ID');
+const price = defineString('STREAK_PRICE_ID', { default: '' });
 const live = defineBoolean('STREAK_LIVE', { default: false });
-const home = 'https://loganmakesaigames.github.io/Workout-streak/';
+const home = process.env.STREAK_WEB_HOME || 'https://loganmakesaigames.github.io/Workout-streak/';
 const region = 'us-central1';
 const stripeClient = () => new Stripe(secret.value(), { timeout: 9000, maxNetworkRetries: 1 });
 const blocked = () => new HttpsError('failed-precondition', 'Billing is not configured for this membership.');
@@ -31,6 +32,7 @@ async function customerFor(stripe, uid, email) {
   if (customer.livemode !== live.value()) throw blocked();
   return db.runTransaction(async (tx) => {
     const existing = await tx.get(link);
+    await readState(db, tx, uid);
     if (existing.exists) return existing.get('customer');
     tx.create(link, { customer: customer.id, live: customer.livemode });
     tx.create(db.doc('stripeCustomers/' + customer.id), { uid });
@@ -39,10 +41,11 @@ async function customerFor(stripe, uid, email) {
 }
 
 async function reconcile(stripe, customer, uid) {
-  const ref = db.doc('entitlements/' + uid);
   return db.runTransaction(async (tx) => {
     // Serialize updates per customer. A delayed webhook cannot undo a cancellation.
-    await tx.get(ref);
+    const sources = await readState(db, tx, uid);
+    const binding = await tx.get(db.doc('billing/' + uid));
+    if (binding.get('customer') !== customer) throw blocked();
     const subscriptions = [];
     for await (const sub of stripe.subscriptions.list({
       customer,
@@ -52,8 +55,7 @@ async function reconcile(stripe, customer, uid) {
     }))
       subscriptions.push(sub);
     const state = project(subscriptions, price.value(), live.value());
-    tx.set(ref, { ...state, until: Timestamp.fromMillis(state.until) });
-    return state;
+    return writeState(db, tx, uid, { ...sources, stripe: state });
   });
 }
 
@@ -61,8 +63,11 @@ exports.streakBilling = onCall(
   { region, secrets: [secret], cors: [new URL(home).origin], maxInstances: 5 },
   async (req) => {
     const { uid, email, action } = identity(req);
+    const current = await db.runTransaction((tx) => readState(db, tx, uid));
+    if (current.apple?.until > Date.now() && !current.stripe?.needsPortal) throw blocked();
     const stripe = stripeClient();
     const id = price.value();
+    if (!id) throw blocked();
     const product = await stripe.prices.retrieve(id);
     if (!isMonthly(product, id, live.value())) throw blocked();
     const customer = await customerFor(stripe, uid, email);
@@ -74,6 +79,7 @@ exports.streakBilling = onCall(
     if (!product.active) throw blocked();
     const state = await reconcile(stripe, customer, uid);
     if (state.needsPortal) return portal();
+    if (state.plus) throw blocked();
 
     // Reuse an unfinished checkout. A stable idempotency key also covers double-taps.
     const link = db.doc('billing/' + uid);
@@ -131,3 +137,5 @@ exports.streakWebhook = onRequest(
     }
   },
 );
+
+Object.assign(exports, require('./store').endpoints(db), require('./removal').endpoints(db));

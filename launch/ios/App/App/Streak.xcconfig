@@ -1,0 +1,4 @@
+// Public IDs are supplied by the build script. No signing keys belong here.
+STREAK_GOOGLE_CLIENT = disabled
+STREAK_GOOGLE_SCHEME = streak-unconfigured
+#include? "Google.local.xcconfig"

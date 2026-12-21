@@ -1,0 +1,7 @@
+{
+ "appId":"com.loganmakesaigames.streak",
+ "appName":"Streak",
+ "webDir":"www",
+ "ios":{"contentInset":"never","backgroundColor":"#101311"},
+ "plugins":{"LocalNotifications":{"presentationOptions":["sound","banner","list"]}}
+}

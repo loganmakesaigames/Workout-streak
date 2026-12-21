@@ -1,4 +1,27 @@
 {
   "firestore": { "rules": "firestore.rules" },
-  "functions": { "source": "functions", "runtime": "nodejs22", "ignore": ["node_modules", ".env*", ".secret*", "*.log", "test"] }
+  "hosting": {
+    "public": "www",
+    "ignore": ["**/.*", "**/node_modules/**"],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache" },
+          { "key": "X-Content-Type-Options", "value": "nosniff" },
+          { "key": "Referrer-Policy", "value": "no-referrer" }
+        ]
+      }
+    ]
+  },
+  "emulators": {
+    "firestore": { "host": "127.0.0.1", "port": 8188 },
+    "auth": { "host": "127.0.0.1", "port": 9198 },
+    "ui": { "enabled": false }
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs22",
+    "ignore": ["node_modules", ".env*", ".secret*", "*.log", "test"]
+  }
 }

@@ -1,0 +1,28 @@
+{
+  "name": "streak-launch",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "test": "firebase emulators:exec --config ../backend/firebase.json --project demo-streak --only auth,firestore \"node --test cloud.test.cjs\"",
+    "test:phone": "node build.cjs emulator && firebase emulators:exec --config ../backend/firebase.json --project demo-streak --only auth,firestore \"node --test phone.test.cjs\"",
+    "build:cloud": "node build.cjs cloud",
+    "ios:cloud": "node build.cjs cloud && cap sync ios",
+    "ios:release": "node build.cjs release && cap sync ios",
+    "build": "node build.cjs",
+    "ios:sync": "node build.cjs && cap sync ios",
+    "ios:open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1",
+    "@capacitor/local-notifications": "^8.3.2",
+    "firebase": "^13.5.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "firebase-tools": "^16.0.1",
+    "playwright-core": "^1.66.1"
+  }
+}

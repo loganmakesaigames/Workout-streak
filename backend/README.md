@@ -1,4 +1,6 @@
-# Google accounts and Stripe billing
+# Accounts and optional Stripe billing
+
+Start with the [current iPhone and cloud build instructions](../launch/README.md). Google and Apple users can link a second provider. With a cloud build, profile and workout listeners refresh connected devices. Subscription state is combined from separate private provider records. The instructions below only apply to optional website checkout.
 
 The published site runs a local phone preview. These server files are source code for a separate Firebase deployment. GitHub Pages cannot run them. No live subscription, merchant account or production credential is bundled.
 
@@ -8,7 +10,7 @@ The preview accepts a local username and a unique test password. The account sta
 
 ## Sandbox setup for the service owner
 
-1. Use a dedicated Firebase project with [Google Authentication](https://firebase.google.com/docs/auth/web/google-signin), Firestore and Cloud Functions. Register the web app, authorize the exact front-end hostname and check the Google popup on the target device. The client uses a Firebase Auth session and needs a connection to fetch the initial profile. Reload to pick up workouts logged on another device.
+1. Use a dedicated Firebase project with [Google Authentication](https://firebase.google.com/docs/auth/web/google-signin), Firestore and Cloud Functions. Register the web app, authorize the exact front-end hostname and check the Google popup on the target device. The web client uses a Firebase Auth session and needs a connection to fetch the initial profile.
 2. Review [the rules](firestore.rules) and deploy only to the dedicated project. The rules grant each verified Google user access to their own profile and workout dates. Only the server writes entitlements and customer mappings. Check the rules against two test users before releasing. Keep test data and live data in separate projects.
 3. In an authorized Stripe sandbox, configure one fixed USD 2.99 monthly recurring price with a quantity of one. Enable subscription cancellation in the [customer portal](https://docs.stripe.com/customer-management/integrate-customer-portal). The app uses [hosted Checkout](https://docs.stripe.com/billing/subscriptions/build-subscriptions). It never receives card details.
 4. The backend uses Node 22 in `us-central1`. From `backend/functions`, run `npm ci` and `npm test`. The server parameters are `STREAK_PRICE_ID` and `STREAK_LIVE`. Leave the latter false for testing. Store `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` only in [Firebase Secret Manager](https://firebase.google.com/docs/functions/config-env). Use a placeholder signing secret for first deployment if the endpoint URL is still unknown, then replace it and redeploy the webhook before testing. The return URL and allowed origin in `functions/index.js` are pinned to this GitHub site. Change them for a separate test site.
@@ -17,11 +19,11 @@ The preview accepts a local username and a unique test password. The account sta
 ```sh
 firebase functions:secrets:set STRIPE_SECRET_KEY --project PROJECT_ID
 firebase functions:secrets:set STRIPE_WEBHOOK_SECRET --project PROJECT_ID
-firebase deploy --only firestore:rules,functions --project PROJECT_ID
+firebase deploy --only firestore:rules,functions:streakBilling,functions:streakWebhook --project PROJECT_ID
 ```
 
 6. Point the Stripe sandbox [webhook](https://docs.stripe.com/billing/subscriptions/webhooks) at the deployed `streakWebhook` URL. Subscribe to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid` and `invoice.payment_failed`. Use snapshot events. The function [verifies the raw request signature](https://docs.stripe.com/webhooks/signature) and retrieves the customer's current subscriptions, including on retries.
-7. On the test frontend, set the public `config.js` mode to `google` and replace `firebase: null` with the project's Firebase web configuration. Keep all private keys, service accounts and Stripe credentials out of the client and repository. Bump the cache version in `sw.js` when publishing a new configuration.
+7. Use the cloud build instructions, including the deletion service, before turning on webSales. Keep private keys, service accounts and Stripe credentials out of the client and repository. Set STREAK_WEB_HOME to override the default GitHub site URL.
 
 ## Release checks
 

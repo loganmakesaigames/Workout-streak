@@ -1,15 +1,19 @@
 'use strict';
 const { HttpsError } = require('firebase-functions/v2/https');
 
-function identity(request) {
+function signedIn(request) {
   const user = request.auth;
+  const provider = user?.token?.firebase?.sign_in_provider;
   if (
     !user?.uid ||
-    user.token.firebase?.sign_in_provider !== 'google.com' ||
-    user.token.email_verified !== true
+    !(provider === 'apple.com' || (provider === 'google.com' && user.token.email_verified === true))
   ) {
-    throw new HttpsError('unauthenticated', 'Sign in with Google.');
+    throw new HttpsError('unauthenticated', 'Sign in with Google or Apple.');
   }
+  return user;
+}
+function identity(request) {
+  const user = signedIn(request);
   if (!['checkout', 'portal'].includes(request.data?.action)) {
     throw new HttpsError('invalid-argument', 'Select a billing action.');
   }
@@ -47,4 +51,4 @@ function project(subscriptions, id, live, now = Date.now()) {
   }
   return { plus: until > 0, until, cancelAtEnd, needsPortal };
 }
-module.exports = { identity, isMonthly, project };
+module.exports = { identity, isMonthly, project, signedIn };
