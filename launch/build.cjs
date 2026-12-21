@@ -99,7 +99,13 @@ for (const native of [false, true]) {
   const marker = path.join(dir, 'release-ready.json');
   if (native && release) write('release-ready.json', '{}');
   else if (fs.existsSync(marker)) fs.unlinkSync(marker);
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  if (cloud && !config.deletion) {
+    html = html.replace(
+      'Keep your streak across devices. A free account is created the first time you sign in.',
+      'This test creates a real account and saves your workouts in the cloud. Use sample data. Account deletion in the app is still in development.',
+    );
+  }
   write(
     'index.html',
     html.replace(
@@ -107,19 +113,23 @@ for (const native of [false, true]) {
       '<script src="services.js"></script>\n<script src="accounts.js">',
     ),
   );
-  if (settings.supportEmail && settings.publisher) {
-    if (
-      !/^[a-z0-9+._-]+@[a-z0-9.-]+\.[a-z]+$/i.test(settings.supportEmail) ||
-      /[<>&]/.test(settings.publisher)
-    )
-      throw Error('Check support address and publisher name');
-    const help = fs.readFileSync(path.join(root, 'support.html'), 'utf8');
-    write(
-      'support.html',
-      help.replace(
-        '<!--contact-start-->' +
-          help.split('<!--contact-start-->')[1].split('<!--contact-end-->')[0] +
-          '<!--contact-end-->',
+  const hasContact = settings.supportEmail && settings.publisher;
+  if ((cloud && !config.deletion) || hasContact) {
+    let help = fs.readFileSync(path.join(root, 'support.html'), 'utf8');
+    if (cloud && !config.deletion) {
+      help = help.replace(
+        /(<h2>Delete your account<\/h2>\s*)<p>[\s\S]*?<\/p>/,
+        '$1<p>For this cloud test, ask the person who invited you to delete your account and test records. Sign-out only ends the session on this device. Keep your account details out of public reports.</p>',
+      );
+    }
+    if (hasContact) {
+      if (
+        !/^[a-z0-9+._-]+@[a-z0-9.-]+\.[a-z]+$/i.test(settings.supportEmail) ||
+        /[<>&]/.test(settings.publisher)
+      )
+        throw Error('Check support address and publisher name');
+      help = help.replace(
+        /<!--contact-start-->[\s\S]*?<!--contact-end-->/,
         () =>
           '<p>' +
           settings.publisher +
@@ -128,8 +138,9 @@ for (const native of [false, true]) {
           '">' +
           settings.supportEmail +
           '</a></p>',
-      ),
-    );
+      );
+    }
+    write('support.html', help);
   }
   buildSync({
     entryPoints: [path.join(__dirname, 'services.js')],

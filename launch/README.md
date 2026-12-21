@@ -14,7 +14,7 @@ cd ../../launch
 npm ci
 npm test
 npm run test:phone
-node --test bridge.test.cjs offline.test.cjs
+node --test bridge.test.cjs offline.test.cjs hosting.test.cjs
 npm run ios:sync
 ```
 
@@ -24,7 +24,7 @@ The rules suite clears an isolated demo project on the loopback emulators. Expec
 
 An authorized project owner can use an empty, separate Firebase test project. Enable Google Authentication, authorize the testing site hostname, register a web app and create a default Firestore database in locked production mode. Copy project.example.json to project.local.json in this directory and populate only the Firebase web configuration. Keep the other switches off initially. The build selects an allowlist of public fields. Never use server keys here.
 
-With the Firebase CLI authorized for that project, from launch run
+With the Firebase CLI authorized for that project, from launch run the commands below. Run the cloud build again after any emulator or iOS preview build. A Hosting predeploy check rejects preview, native, emulator and mismatched project builds.
 
 ```sh
 npm run build:cloud
