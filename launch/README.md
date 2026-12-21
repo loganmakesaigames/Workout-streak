@@ -4,7 +4,7 @@ The GitHub Pages preview still uses local profiles. Its Free/Pro switch never gr
 
 ## Reproduce local tests
 
-Use Node 22 or a compatible newer development version and Java 25 for this Firebase CLI. Chrome is required for the two browser tests. From the repository root, in separate steps, run
+Use Node 22 or a compatible newer development version and Java 25 for this Firebase CLI. Chrome is required for the browser tests. From the repository root, in separate steps, run
 
 ```sh
 cd backend/functions
@@ -14,11 +14,11 @@ cd ../../launch
 npm ci
 npm test
 npm run test:phone
-node --test bridge.test.cjs
+node --test bridge.test.cjs offline.test.cjs
 npm run ios:sync
 ```
 
-The rules suite clears an isolated demo project on the loopback emulators. Expected permission failures prove the rules deny invalid requests. The phone test uses Firebase's simulated Google account chooser. The bridge test supplies fixture native responses. These tests never make an App Store purchase. The last command regenerates preview assets and synchronizes the Xcode project. After a clone, run the sync step before opening the project since the generated web files are ignored.
+The rules suite clears an isolated demo project on the loopback emulators. Expected permission failures prove the rules deny invalid requests. The phone test uses Firebase's simulated Google account chooser. The bridge test supplies fixture native responses. The offline test checks both hosting paths and keeps login URLs out of the offline cache. These tests never make an App Store purchase. The last command regenerates preview assets and synchronizes the Xcode project. After a clone, run the sync step before opening the project since the generated web files are ignored.
 
 ## First cloud test
 
