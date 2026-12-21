@@ -1,6 +1,6 @@
 // Offline support. App files: try the network first (so updates show up right away), fall back to the
 // saved copy when offline. Firebase library files never change for a given version, so they come from cache.
-const CACHE = 'streak-v11';
+const CACHE = 'streak-v12';
 const FILES = [
   './',
   './index.html',
@@ -21,7 +21,10 @@ const FILES = [
   './icon-192.png',
   './icon-512.png',
 ];
-const FIREBASE = 'https://www.gstatic.com/firebasejs/';
+// Cache only known public files. Login callbacks and URLs with query parameters
+// can contain account-specific information and must go straight to the network.
+const STATIC = new Set(FILES.map((file) => new URL(file, self.registration.scope).href));
+const FIREBASE = /^https:\/\/www\.gstatic\.com\/firebasejs\/\d+\.\d+\.\d+\/firebase-[a-z-]+\.js$/;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
@@ -44,7 +47,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
-  if (req.url.startsWith(FIREBASE)) {
+  if (FIREBASE.test(req.url)) {
     e.respondWith(
       caches.open(CACHE).then(async (cache) => {
         const hit = await cache.match(req);
@@ -56,7 +59,7 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
-  if (!req.url.startsWith(self.registration.scope)) return;
+  if (!STATIC.has(req.url)) return;
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const net = fetch(req).then((res) => {
@@ -65,7 +68,7 @@ self.addEventListener('fetch', (e) => {
       });
       const slow = new Promise((res) => setTimeout(() => res(null), 3000));
       const res = await Promise.race([net.catch(() => null), slow]);
-      return res || (await cache.match(req, { ignoreSearch: true })) || net;
+      return res || (await cache.match(req)) || net;
     }),
   );
 });
