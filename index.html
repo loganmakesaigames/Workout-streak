@@ -658,6 +658,21 @@
                 </div>
               </div>
             </section>
+            <section class="panel card account-tools">
+              <h2>Account &amp; support</h2>
+              <button class="pref" id="link-account" hidden>Link a sign-in method</button>
+              <button class="pref" id="restore-plan" hidden>Restore purchases</button>
+              <button class="pref" data-info="help">
+                Help &amp; support<svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg>
+              </button>
+              <button class="pref" data-info="privacy">
+                Privacy policy<svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg>
+              </button>
+              <button class="pref" data-info="terms">
+                Terms of use<svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg>
+              </button>
+              <button class="pref danger" id="delete-account" hidden>Delete account</button>
+            </section>
             <section class="panel card" id="install" hidden>
               <h2>Install Streak</h2>
               <p class="fine" id="instt"></p>
@@ -746,11 +761,16 @@
             <p class="fine">
               Keep your streak across devices. A free account is created the first time you sign in.
             </p>
+            <button class="primary" id="abtn" hidden>Sign in with Apple</button>
             <button class="primary" id="gbtn">Continue with Google</button>
           </div>
           <div id="gmsg" role="status">Opening Streak…</div>
           <button class="btn" id="retry-login" hidden>Try again</button>
           <p class="join-note">Streak tracking is free. No card required.</p>
+          <p class="legal-links">
+            <button data-info="privacy">Privacy</button><button data-info="terms">Terms</button
+            ><button data-info="help">Support</button>
+          </p>
         </div>
       </div>
     </section>

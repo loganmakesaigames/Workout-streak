@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Streak • Help and privacy</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --page: #fff;
+        --ink: #131916;
+        --mute: #525e57;
+        --line: #dfe4df;
+        --accent: #006b43;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #191d1b;
+          --ink: #fff;
+          --mute: #c1c9c4;
+          --line: #404942;
+          --accent: #c6fc3a;
+        }
+      }
+      @font-face {
+        font-family: Anton;
+        src: url(fonts/anton.woff2);
+      }
+      @font-face {
+        font-family: DM;
+        src: url(fonts/dm-sans.woff2);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 720px;
+        padding: 24px max(18px, env(safe-area-inset-left)) 64px;
+        font:
+          16px/1.55 DM,
+          system-ui,
+          sans-serif;
+        background: var(--page);
+        color: var(--ink);
+      }
+      h1 {
+        font:
+          400 38px/1.1 Anton,
+          sans-serif;
+        text-transform: uppercase;
+        margin: 26px 0 14px;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 24px 0 4px;
+        line-height: 1.2;
+      }
+      p {
+        margin: 6px 0 16px;
+        color: var(--mute);
+      }
+      a {
+        color: var(--accent);
+        font-weight: 680;
+        text-underline-offset: 4px;
+      }
+      nav {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+        align-items: center;
+        padding-bottom: 15px;
+        border-bottom: 1px solid var(--line);
+      }
+      nav a:first-child {
+        margin-right: auto;
+        text-decoration: none;
+        font:
+          italic 27px Anton,
+          sans-serif;
+      }
+      section {
+        padding: 12px 0 26px;
+        border-bottom: 1px solid var(--line);
+      }
+      body.embedded {
+        padding: 0 10px 20px 0;
+        font-size: 15px;
+      }
+      body.embedded nav,
+      body.embedded h1 {
+        display: none;
+      }
+      body.embedded section {
+        padding-top: 0;
+      }
+      body.embedded h2:first-of-type {
+        margin-top: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="./">STREAK</a><a href="#help">Help</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a>
+    </nav>
+    <section id="help">
+      <h1>Help &amp; support</h1>
+      <h2>Where is my streak?</h2>
+      <p>
+        In the preview, open the same browser and profile you used to log your workout. A Home Screen
+        installation can have separate storage. In a connected version, use your original sign-in method and
+        reconnect to the internet.
+      </p>
+      <h2>Move or save a workout history</h2>
+      <p>
+        Go to Settings → Backup → Copy backup. Keep the text somewhere private. To import it, choose Restore,
+        paste it and review the confirmation. Cloud Free accounts import completed check-ins and goals. Full
+        routine imports require Pro.
+      </p>
+      <h2>Change your plan</h2>
+      <p>
+        The phone preview has no charges. For an Apple purchase, open iPhone Settings → your name →
+        Subscriptions. If you reinstall, sign back in to the same Streak account and choose Restore purchases
+        in Settings. Website subscriptions are managed through their original checkout provider.
+      </p>
+      <h2>Delete your account</h2>
+      <p>
+        Go to Settings → Account &amp; support → Delete account. Export a private backup first if you want a
+        copy. Confirm deletion and sign in again if prompted. Deletion immediately ends any website
+        subscription. Apple subscriptions must be canceled separately in Apple settings.
+      </p>
+      <h2>Get help</h2>
+      <!--contact-start-->
+      <p>
+        For preview bugs, use the
+        <a target="_blank" rel="noopener" href="https://github.com/loganmakesaigames/Workout-streak/issues"
+          >public issue tracker</a
+        >. Only include the device, browser and steps to reproduce. Keep your workouts, login details, payment
+        information and backups private.
+      </p>
+      <!--contact-end-->
+    </section>
+    <section id="privacy">
+      <h1>Privacy policy</h1>
+      <p>
+        Streak tracks the workout days, exercises, sets, weights, goals and routines you choose to record.
+        Different builds use different storage.
+      </p>
+      <h2>Phone preview</h2>
+      <p>
+        The preview stores a password-protected workout profile in this browser. The tab keeps a sign-in
+        session. Device settings and reminder preferences stay local. Clearing site data can permanently
+        remove this information. The preview does not register a Google or Apple account or take payment.
+      </p>
+      <h2>Cloud sign-in</h2>
+      <p>
+        When cloud sign-in is available, Google or Apple supplies account identifiers and may provide your
+        name and email. Firebase Authentication identifies your account. Cloud Firestore stores workout
+        entries, routines, goals and membership status under your account ID. The iPhone app may also keep an
+        offline copy on the device.
+      </p>
+      <h2>Billing and hosting</h2>
+      <p>
+        In paid versions the store or payment provider processes payment details. Streak uses account
+        identifiers, subscription status, expiry and purchase references to deliver and restore access.
+        Hosting providers may process connection information to deliver the app. Streak does not sell workout
+        data or use it to target ads.
+      </p>
+      <h2>Your control</h2>
+      <p>
+        Reminders are optional. Turn them off in Settings. Exported backups contain readable history and stay
+        wherever you save them. Keep them private. Profile and workout records stay until account deletion or
+        storage removal. Profile deletion removes the associated workout history. A temporary deletion marker
+        prevents old sessions from restoring deleted records. Providers may retain transaction records under
+        their own retention obligations. Copies you exported remain under your control.
+      </p>
+    </section>
+    <section id="terms">
+      <h1>Terms of use</h1>
+      <h2>Your records</h2>
+      <p>
+        Streak is a personal workout log. Keep your account private and only enter information you have
+        permission to use. Save a backup before changing devices or deleting local storage.
+      </p>
+      <h2>Free and Pro</h2>
+      <p>
+        Daily check-ins and streaks are free. The preview lets you explore Pro at no charge. A preview
+        membership has no cash value and does not transfer as a paid subscription.
+      </p>
+      <h2>Subscriptions</h2>
+      <p>
+        Where available, Pro is a monthly subscription. The purchase screen shows the price and renewal terms.
+        Payment is charged on confirmation. A subscription renews automatically unless canceled. For Apple
+        purchases, turn off renewal at least 24 hours before the current period ends in Apple subscription
+        settings. Use the original payment provider to manage billing and request refunds. Cancellation
+        normally leaves access until the end of the paid period. Deleting the app does not cancel a
+        subscription.
+      </p>
+      <h2>Availability</h2>
+      <p>
+        The preview can change. Service outages, loss of device storage or an interrupted sync can affect
+        availability. Keep a private backup of any records you need.
+      </p>
+    </section>
+    <script>
+      if (window.top !== window) {
+        document.body.classList.add('embedded');
+        for (const el of document.querySelectorAll('section')) el.hidden = '#' + el.id !== location.hash;
+      }
+    </script>
+  </body>
+</html>

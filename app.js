@@ -1,3 +1,24 @@
+// Help is available both before sign-in and inside Settings.
+document.addEventListener('click', (event) => {
+  const key = event.target.closest('[data-info]')?.dataset.info;
+  if (!['help', 'terms', 'privacy'].includes(key)) return;
+  const dialog = document.createElement('dialog');
+  const title = { help: 'Help & support', terms: 'Terms of use', privacy: 'Privacy policy' }[key];
+  dialog.className = 'help-dialog';
+  dialog.setAttribute('aria-label', title);
+  dialog.innerHTML =
+    '<div class="modal-head"><h2>' +
+    title +
+    '</h2><button aria-label="Close" class="round">×</button></div><iframe title="' +
+    title +
+    '" src="support.html#' +
+    key +
+    '"></iframe>';
+  document.body.append(dialog);
+  dialog.querySelector('button').onclick = () => dialog.close();
+  dialog.onclose = () => dialog.remove();
+  dialog.showModal();
+});
 function runStreak(account) {
   const $ = (s) => document.querySelector(s),
     $$ = (s) => document.querySelectorAll(s);
@@ -1052,6 +1073,7 @@ function runStreak(account) {
     });
     hero(st);
     renderCheckin(st);
+    alerts.schedule();
     if (account.plus) {
       routineBar();
       list();
@@ -1473,11 +1495,9 @@ function runStreak(account) {
   function backupUI() {
     $('#where').textContent = account.preview
       ? 'This preview lives in this browser. Copy a backup before clearing site data or switching devices. Backups contain your workout history in plain text.'
-      : 'Copy your streak and workouts to a private backup. Membership stays with your Google account.';
+      : 'Copy your streak and workouts to a private backup. Membership stays with your Streak account.';
     $('#who').textContent = account.name;
-    $('#identity').textContent = account.preview
-      ? 'Preview account · This browser only'
-      : 'Signed in with Google';
+    $('#identity').textContent = account.preview ? 'Preview account · This browser only' : account.identity;
   }
   function membership() {
     const plus = account.plus;
@@ -1541,17 +1561,96 @@ function runStreak(account) {
     if (e.target.closest('#undo-log')) checkin(true);
   };
   $('#undo-quick').onclick = () => checkin(true);
+  async function restorePlan(button) {
+    button.disabled = true;
+    try {
+      const state = await account.restore();
+      if (modal.open) closePanel();
+      toast(state === 'restored' ? 'Purchases restored' : 'No active Apple purchase found');
+    } catch {
+      if (modal.open) closePanel();
+      toast('Check the original account and retry restore.');
+    } finally {
+      button.disabled = false;
+    }
+  }
+  $('#restore-plan').hidden = !account.store;
+  $('#restore-plan').onclick = (e) => restorePlan(e.currentTarget);
+  if (account.linkProvider) {
+    const link = $('#link-account');
+    link.hidden = false;
+    link.textContent = 'Link ' + account.linkProvider + ' sign-in';
+    link.onclick = async () => {
+      if (
+        !confirm(
+          'Link ' +
+            account.linkProvider +
+            ' to this Streak profile? Both sign-ins will share your identity, workouts and membership.',
+        )
+      )
+        return;
+      link.disabled = true;
+      try {
+        await account.link();
+      } catch {
+        toast('Couldn’t link accounts. Check the sign-in you selected.');
+        link.disabled = false;
+      }
+    };
+  }
+  $('#delete-account').hidden = !account.canDelete;
+  $('#delete-account').onclick = () => {
+    const title = account.preview ? 'Delete preview profile' : 'Delete account';
+    openPanel(
+      'delete',
+      title,
+      `<p class="fine">This permanently removes ${esc(account.name)}’s ${account.preview ? 'profile and workouts in this browser' : 'account, cloud workouts and saved plans'}. Copy a backup in Settings first if you want to keep your history.</p>
+      ${account.preview ? '' : '<p class="fine">Apple subscriptions continue until canceled in Apple settings. ' + (window.STREAK_CONFIG.webSales ? 'Deleting immediately cancels any website subscription and ends access.' : '') + '</p>'}
+      <label class="name-field">Type DELETE to confirm<input id="confirm-delete" autocomplete="off" autocapitalize="characters" /></label>
+      <p class="fine" id="delete-error" role="alert" hidden></p>
+      <button id="delete-now" class="primary" disabled>Delete permanently</button>
+      <button class="textbtn full" data-action="close">Keep account</button>`,
+    );
+    const input = $('#confirm-delete'),
+      remove = $('#delete-now'),
+      msg = $('#delete-error');
+    input.oninput = () => (remove.disabled = input.value !== 'DELETE');
+    remove.onclick = async () => {
+      if (input.value !== 'DELETE' || remove.disabled) return;
+      remove.disabled = input.disabled = true;
+      try {
+        await flushAll();
+        await account.remove();
+      } catch {
+        msg.hidden = false;
+        msg.textContent = account.subscription?.needsPortal
+          ? 'Your website membership is still linked. Please manage it on the website or contact support.'
+          : 'Deletion could not finish. Check your connection and verify the original sign-in.';
+        input.disabled = remove.disabled = false;
+      }
+    };
+  };
+
   function plans() {
     const plus = account.plus;
     const preview = account.preview;
     const sub = account.subscription;
-    const action = preview
-      ? plus
-        ? 'Switch to Free'
-        : 'Try Pro for free'
-      : plus || sub?.needsPortal
+    const apple = account.store;
+    const canSell = apple
+      ? !sub?.needsPortal && (!plus || sub?.appleActive)
+      : account.webSales && (!sub?.appleActive || sub?.needsPortal);
+    const manage = plus || sub?.needsPortal;
+    const action = apple
+      ? manage
         ? 'Manage subscription'
-        : 'Continue to checkout';
+        : 'Subscribe monthly'
+      : preview
+        ? plus
+          ? 'Switch to Free'
+          : 'Try Pro for free'
+        : plus || sub?.needsPortal
+          ? 'Manage subscription'
+          : 'Continue to checkout';
     const renewal =
       plus && sub?.cancelAtEnd && sub.until
         ? 'Access ends ' + sub.until.toDate().toLocaleDateString() + '.'
@@ -1566,7 +1665,7 @@ function runStreak(account) {
         ${plus ? '' : '<span>Current plan</span>'}
       </section>
       <section class="plan-option ${plus ? 'current' : ''}">
-        <div class="spread"><h3>Streak Pro</h3><strong>$2.99 <small>/ month</small></strong></div>
+        <div class="spread"><h3>Streak Pro</h3><strong><span id="plan-price">${apple ? '…' : '$2.99'}</span> <small>/ month</small></strong></div>
         <p>Everything in Free, plus guided workouts, rest timers and 207 illustrated exercises.</p>
         <div class="plan-benefits">
           <div>${icon('calendar-days')}<span><b>Plan your week</b>Save routines or start with 8 templates.</span></div>
@@ -1575,11 +1674,28 @@ function runStreak(account) {
         </div>
         ${plus ? '<span>Current plan</span>' : ''}
       </section>
-      <p class="fine" id="pay-info">${preview ? 'Preview only. No card, charges or automatic renewal. Switch back anytime.' : renewal || (sub?.needsPortal ? 'Manage your existing subscription in Stripe.' : 'USD 2.99 per month. Renews monthly until canceled. Manage or cancel through Stripe in Settings.')}</p>
-      <button class="primary" id="plan-action">${action}${icon('arrow')}</button>
+      <p class="fine" id="pay-info">${apple && canSell ? renewal || 'Renews monthly through Apple until canceled. Manage in Apple subscription settings.' : !preview && !canSell ? (sub?.appleActive ? 'Manage this subscription in Apple settings.' : manage ? 'Manage your plan with the original provider.' : 'Purchases are unavailable in this build.') : preview ? 'Preview only. No card, charges or automatic renewal. Switch back anytime.' : renewal || (sub?.needsPortal ? 'Manage your existing subscription in Stripe.' : 'USD 2.99 per month. Renews monthly until canceled. Manage or cancel through Stripe in Settings.')}</p>
+      <p class="legal-links"><button data-info="privacy">Privacy policy</button><button data-info="terms">Terms of use</button></p>
+      ${apple ? '<button class="btn full" id="restore-store">Restore purchases</button>' : ''}
+      <button class="primary" id="plan-action" ${!preview && !canSell ? 'hidden' : ''}>${action}${icon('arrow')}</button>
       <p class="fine" id="pay-error" role="alert" hidden></p>
       <button class="textbtn" data-action="close">${plus ? 'Keep Pro' : 'Stay on Free'}</button>`,
     );
+    const buttonNow = $('#plan-action');
+    if (apple) {
+      $('#restore-store').onclick = (e) => restorePlan(e.currentTarget);
+      const price = $('#plan-price');
+      if (!manage) buttonNow.disabled = true;
+      account
+        .getPrice()
+        .then((v) => {
+          price.textContent = v;
+          if (!manage) buttonNow.disabled = false;
+        })
+        .catch(() => {
+          price.textContent = 'Unavailable';
+        });
+    }
     $('#plan-action').onclick = async (event) => {
       const button = event.currentTarget;
       if (dirty && !confirm('Changing plans will discard unsaved routine edits. Continue?')) return;
@@ -1600,14 +1716,30 @@ function runStreak(account) {
           show('today');
           toast(account.plus ? 'Pro preview on · No charge' : 'Switched to Free');
         } else {
-          await account.billing(plus || sub?.needsPortal ? 'portal' : 'checkout');
+          if (apple) {
+            const outcome = await account.storeAction();
+            closePanel();
+            toast(
+              {
+                purchased: 'Pro activated',
+                pending: 'Waiting for approval',
+                canceled: 'Purchase canceled',
+                active: 'Already subscribed',
+                restored: 'Purchases restored',
+                empty: 'No current subscription',
+                managed: 'Subscription settings closed',
+              }[outcome] || 'Checking membership',
+            );
+          } else if (canSell) await account.billing(manage ? 'portal' : 'checkout');
         }
       } catch {
         if ($('#pay-error')) {
           $('#pay-error').hidden = false;
           $('#pay-error').textContent = preview
             ? 'Couldn’t save the change. Check storage and retry.'
-            : 'Couldn’t open Stripe. Try again in a moment.';
+            : apple
+              ? 'Couldn’t verify this purchase. Use Restore purchases with the original account.'
+              : 'Couldn’t open checkout. Try again in a moment.';
           button.disabled = false;
         }
       }
@@ -1887,7 +2019,23 @@ function runStreak(account) {
     }
     let options = settings();
     let lastSent = read(sentKey);
+    const device = window.StreakAlerts;
+    let grantedNative = false;
+    function schedule() {
+      if (!device || !S.ready) return;
+      device
+        .plan({
+          uid: account.uid,
+          time: options.daily ? options.time : null,
+          end: account.plus && options.rest ? clock?.end : 0,
+          done: !!S.days[tk()]?.complete,
+        })
+        .catch(() => {
+          status.textContent = 'Could not schedule reminders. Check notification permissions.';
+        });
+    }
     const supported =
+      !device &&
       window.isSecureContext &&
       'Notification' in window &&
       'serviceWorker' in navigator &&
@@ -1904,7 +2052,14 @@ function runStreak(account) {
       const denied = supported && Notification.permission === 'denied';
       $('#test-alert').hidden = !options.daily && !(options.rest && account.plus);
       $('#test-alert').textContent = supported && !granted && !denied ? 'Enable phone alerts' : 'Test alert';
-      if (ios && !standalone)
+      if (device) {
+        $('#calendar-alert').hidden = true;
+        $('#test-alert').textContent = grantedNative ? 'Test alert' : 'Allow notifications';
+        status.textContent = grantedNative
+          ? 'Reminders are scheduled on this iPhone.'
+          : 'Allow notifications to get reminders on this iPhone.';
+        schedule();
+      } else if (ios && !standalone)
         status.textContent =
           'For phone alerts, add Streak to your Home Screen in Safari, then launch it from there.';
       else if (!supported) status.textContent = 'This browser supports in-app alerts only.';
@@ -1920,6 +2075,16 @@ function runStreak(account) {
             : 'Turn on an alert to allow notifications on this device.';
     }
     async function ask() {
+      if (device) {
+        try {
+          grantedNative = await device.enable();
+        } catch {
+          grantedNative = false;
+        }
+        refresh();
+        if (!grantedNative) status.textContent = 'Allow notifications for Streak in iPhone Settings.';
+        return;
+      }
       if (supported && Notification.permission === 'default') {
         try {
           await Notification.requestPermission();
@@ -1955,9 +2120,14 @@ function runStreak(account) {
       if (valid(input.value)) options.time = input.value;
       else input.value = options.time;
       write(settingsKey, options);
+      schedule();
     };
     $('#test-alert').onclick = async () => {
       await ask();
+      if (device) {
+        if (grantedNative) await device.test().catch(() => toast('Phone alert unavailable'));
+        return;
+      }
       const sent = await send('test', 'Streak', 'Your workout alerts are ready.');
       toast(sent ? 'Test notification sent' : 'Test alert · In-app reminders work here');
     };
@@ -1968,7 +2138,7 @@ function runStreak(account) {
       return date;
     }
     function check() {
-      if (!options.daily || !S.ready || lastSent === tk()) return;
+      if (device || !options.daily || !S.ready || lastSent === tk()) return;
       const elapsed = Date.now() - target().getTime();
       if (elapsed < 0 || elapsed >= 5 * 60000) return;
       const today = tk();
@@ -2039,10 +2209,25 @@ function runStreak(account) {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     };
+    function checkDevice() {
+      device
+        ?.permitted()
+        .then((granted) => {
+          grantedNative = granted;
+          refresh();
+        })
+        .catch(() => {});
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) checkDevice();
+    });
+    checkDevice();
     refresh();
     return {
       refresh,
+      schedule,
       rest(end) {
+        if (device) return;
         if (options.rest && Date.now() - end < 120000) {
           send('rest', 'Rest complete', 'Your rest timer has finished.');
         }
@@ -2055,6 +2240,7 @@ function runStreak(account) {
     clock ? Math.max(0, Math.ceil((clock.end ? clock.end - Date.now() : clock.left) / 1000)) : selected;
   function saveClock() {
     write(clockKey, clock);
+    alerts.schedule();
     paintClock();
     if (!moodT) idleFlame();
   }
@@ -2466,7 +2652,7 @@ function runStreak(account) {
   }, 30000);
 
   apply(account.data || {});
-  if (!standalone && location.protocol !== 'file:') {
+  if (!window.StreakNative && !standalone && location.protocol !== 'file:') {
     $('#instt').textContent = ios
       ? 'In Safari, tap Share, then Add to Home Screen.'
       : 'Choose Install app or Add to Home Screen in your browser.';
@@ -2479,6 +2665,31 @@ function runStreak(account) {
   $('#gate').hidden = true;
   document.body.classList.remove('locked');
   account.watch?.(membership, () => note('Couldn’t verify Pro. Your free streak is available.', 1));
+  account.sync?.(
+    (kind, data) => {
+      if (kind === 'profile') {
+        if (+data.pu <= S.pu) return;
+        if (dirty) {
+          note('Another device changed your routine. Reload before editing to keep its changes.', 1);
+          return;
+        }
+        apply(data);
+        buildList();
+        buildEditor();
+      } else {
+        let changed = false;
+        for (const [k, day] of Object.entries(data)) {
+          if (!DAYKEY.test(k) || !day?.done || +day.u <= (S.days[k]?.u || 0)) continue;
+          S.days[k] = cleanDay(k, day);
+          changed = true;
+        }
+        if (!changed) return;
+      }
+      if (modal.open && !['plans', 'delete'].includes(view)) closePanel();
+      render();
+    },
+    () => note('Sync paused. Check your connection and reload.', 1),
+  );
   const returned = new URL(location.href);
   if (!account.preview && returned.searchParams.has('billing')) {
     const result = returned.searchParams.get('billing');

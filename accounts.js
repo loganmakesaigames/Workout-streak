@@ -26,7 +26,7 @@ const Accounts = (() => {
     $('gmsg').textContent = value;
   }
   function busy(value) {
-    $('join').disabled = $('switch-login').disabled = $('gbtn').disabled = value;
+    $('abtn').disabled = $('join').disabled = $('switch-login').disabled = $('gbtn').disabled = value;
     $('gate').setAttribute('aria-busy', String(value));
   }
   function fieldKey(name) {
@@ -79,7 +79,19 @@ const Accounts = (() => {
         return tail;
       },
       flush: () => tail,
+      canDelete: true,
+      async remove() {
+        await tail;
+        if (read(id)?.iv !== revision) throw Error('Another tab changed this account.');
+        localStorage.removeItem(id);
+        localStorage.removeItem(lastKey);
+        clearDevice(salt, true);
+        await window.StreakAlerts?.clear().catch(() => {});
+        sessionStorage.removeItem(sessionKey);
+        location.reload();
+      },
       async signOut() {
+        await window.StreakAlerts?.clear().catch(() => {});
         sessionStorage.removeItem(sessionKey);
         location.reload();
       },
@@ -165,19 +177,78 @@ const Accounts = (() => {
     });
   }
 
+  function clearDevice(uid, preview) {
+    const prefix = 'streak-' + (preview ? 'preview-' : 'google-') + uid + '-';
+    for (const k of Object.keys(localStorage)) if (k.startsWith(prefix)) localStorage.removeItem(k);
+  }
   async function google() {
     if (!cfg.firebase?.projectId || !cfg.firebase.apiKey || !cfg.firebase.authDomain) {
       throw Error('Google sign-in needs a configured Firebase project.');
     }
-    const base = 'https://www.gstatic.com/firebasejs/13.4.0/firebase-';
-    const [App, Auth, F, Functions] = await Promise.all(
-      ['app', 'auth', 'firestore', 'functions'].map((id) => import(base + id + '.js')),
-    );
+    const base = 'https://www.gstatic.com/firebasejs/13.5.1/firebase-';
+    const [App, Auth, F, Functions] =
+      window.StreakSDK ||
+      (await Promise.all(['app', 'auth', 'firestore', 'functions'].map((id) => import(base + id + '.js'))));
+    const native = window.StreakNative;
     const app = App.initializeApp(cfg.firebase);
     const auth = Auth.getAuth(app);
-    const db = F.getFirestore(app);
-    const billing = Functions.httpsCallable(Functions.getFunctions(app, 'us-central1'), 'streakBilling');
+    const db = native
+      ? F.initializeFirestore(app, {
+          localCache: F.persistentLocalCache({ tabManager: F.persistentSingleTabManager({}) }),
+        })
+      : F.getFirestore(app);
+    const functions = Functions.getFunctions(app, 'us-central1');
+    const call = (name, data = {}) => Functions.httpsCallable(functions, name)(data).then((r) => r.data);
+    if (cfg.emulator) {
+      if (!['localhost', '127.0.0.1'].includes(location.hostname) || cfg.firebase.projectId !== 'demo-streak')
+        throw Error('Emulator builds run on loopback only.');
+      Auth.connectAuthEmulator(auth, 'http://127.0.0.1:9198');
+      F.connectFirestoreEmulator(db, '127.0.0.1', 8188);
+    }
+    async function authenticate(providerId, operation = 'signIn') {
+      const apple = providerId === 'apple.com';
+      const provider = apple ? new Auth.OAuthProvider('apple.com') : new Auth.GoogleAuthProvider();
+      if (apple) provider.addScope('email');
+      const target = operation === 'signIn' ? auth : auth.currentUser;
+      if (!target) throw Error('Missing account');
+      if (!native) {
+        const popup = {
+          signIn: Auth.signInWithPopup,
+          link: Auth.linkWithPopup,
+          verify: Auth.reauthenticateWithPopup,
+        }[operation];
+        const result = await popup(target, provider);
+        return {
+          user: result.user,
+          accessToken: apple && Auth.OAuthProvider.credentialFromResult(result)?.accessToken,
+        };
+      }
+      let credential, code;
+      if (apple) {
+        const rawNonce = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
+          n.toString(16).padStart(2, '0'),
+        ).join('');
+        const nonce = Array.from(
+          new Uint8Array(await crypto.subtle.digest('SHA-256', encode.encode(rawNonce))),
+          (n) => n.toString(16).padStart(2, '0'),
+        ).join('');
+        const result = await native.apple({ nonce });
+        code = result.code;
+        credential = provider.credential({ idToken: result.token, rawNonce });
+      } else {
+        const google = await native.google();
+        credential = Auth.GoogleAuthProvider.credential(google.token);
+      }
+      const exchange = {
+        signIn: Auth.signInWithCredential,
+        link: Auth.linkWithCredential,
+        verify: Auth.reauthenticateWithCredential,
+      }[operation];
+      const result = await exchange(target, credential);
+      return { user: result.user, code };
+    }
     $('google-form').hidden = false;
+    $('abtn').hidden = !cfg.apple;
     $('join-title').textContent = 'Sign in to Streak';
     await auth.authStateReady();
     let user = auth.currentUser;
@@ -185,37 +256,177 @@ const Accounts = (() => {
       user = await new Promise((resolve) => {
         message('');
         busy(false);
-        $('gbtn').onclick = async () => {
+        const login = async (providerId) => {
           busy(true);
           message('Signing in…');
           try {
-            const result = await Auth.signInWithPopup(auth, new Auth.GoogleAuthProvider());
-            resolve(result.user);
+            resolve((await authenticate(providerId)).user);
           } catch (err) {
             message(
               err.code === 'auth/popup-blocked'
-                ? 'Open Streak in your browser and allow the Google window.'
-                : 'Sign-in didn’t finish. Try again.',
+                ? 'Open Streak in your browser and allow the sign-in window.'
+                : err.code === 'auth/account-exists-with-different-credential'
+                  ? 'Sign in with your original method and link this login from Settings.'
+                  : 'Sign-in didn’t finish. Try again.',
             );
             busy(false);
           }
         };
+        $('gbtn').onclick = () => login('google.com');
+        $('abtn').onclick = () => login('apple.com');
       });
+
     const uid = user.uid;
     const owner = F.doc(db, 'users', uid);
     const days = F.collection(owner, 'days');
     const access = F.doc(db, 'entitlements', uid);
-    const [profile, history, subscription] = await Promise.all([
-      F.getDocFromServer(owner),
-      F.getDocsFromServer(days),
-      F.getDocFromServer(access),
-    ]);
+    let initial;
+    try {
+      initial = await Promise.all([
+        F.getDocFromServer(owner),
+        F.getDocsFromServer(days),
+        F.getDocFromServer(access),
+      ]);
+    } catch (err) {
+      if (!native || err.code !== 'unavailable') throw err;
+      initial = await Promise.all([
+        F.getDocFromCache(owner).catch(() => ({ data: () => null })),
+        F.getDocsFromCache(days),
+        F.getDocFromCache(access).catch(() => ({ data: () => null })),
+      ]);
+      if (!initial[0].data() && !initial[1].size) throw err;
+    }
+    const [profile, history, subscription] = initial;
     const data = { ...profile.data(), days: {} };
     history.forEach((row) => {
       data.days[row.id] = row.data();
     });
     const valid = (record) => record?.plus === true && record.until?.toMillis?.() > Date.now();
+    const methods = (user.providerData || []).map((m) => m.providerId);
+    const usingApple = methods.includes('apple.com');
+    const stops = [];
+    let shuttingDown = false;
+    const pendingTransactions = new Map();
+    async function verifyItem(item) {
+      if (auth.currentUser?.uid !== uid) throw Error('Signed out');
+      if (!pendingTransactions.has(item.id)) {
+        const job = call('streakVerifyApple', { signed: item.signed })
+          .then(async (status) => {
+            await native.finish({ id: item.id });
+            return status.appleActive;
+          })
+          .finally(() => pendingTransactions.delete(item.id));
+        pendingTransactions.set(item.id, job);
+      }
+      return pendingTransactions.get(item.id);
+    }
+    async function recover(manual = false) {
+      const result = await (manual ? native.restore() : native.pending());
+      const responses = await Promise.allSettled(result.items.map(verifyItem));
+      if (responses.some((r) => r.value)) return 'restored';
+      if (responses.some((r) => r.status === 'rejected')) throw Error('Verification failed');
+      return 'empty';
+    }
+    async function exit() {
+      shuttingDown = true;
+      for (const stop of stops) stop?.();
+      await window.StreakAlerts?.clear().catch(() => {});
+      if (native) await native.logout().catch(() => {});
+      await Auth.signOut(auth);
+      if (native) {
+        await F.terminate(db).catch(() => {});
+        await F.clearIndexedDbPersistence(db).catch(() => {});
+      }
+      location.reload();
+    }
     const account = {
+      native: !!native,
+      store: !!native && cfg.store === true,
+      webSales: !native && cfg.webSales === true,
+      identity:
+        methods.length > 1
+          ? 'Google and Apple linked'
+          : usingApple
+            ? 'Signed in with Apple'
+            : 'Signed in with Google',
+      linkProvider: cfg.apple && methods.length === 1 ? (usingApple ? 'Google' : 'Apple') : '',
+      async link() {
+        await authenticate(usingApple ? 'google.com' : 'apple.com', 'link');
+        await user.getIdToken(true);
+        location.reload();
+      },
+      canDelete: !!cfg.deletion,
+      async remove() {
+        if (!cfg.deletion) throw Error('Deletion unavailable');
+        const fresh = await authenticate(usingApple ? 'apple.com' : 'google.com', 'verify');
+        if (fresh.user.uid !== uid) throw Error('Wrong account');
+        await user.getIdToken(true);
+        if (usingApple && !native) {
+          if (!fresh.accessToken) throw Error('Sign in with Apple again.');
+          await Auth.revokeAccessToken(auth, fresh.accessToken);
+        }
+        const remove = cfg.webSales
+          ? 'streakDeleteWithWebBilling'
+          : usingApple && native
+            ? 'streakDeleteAppleAccount'
+            : 'streakDeleteAccount';
+        await call(remove, {
+          confirm: 'DELETE',
+          code: fresh.code || null,
+          appleRevoked: usingApple && !native,
+          nativeApple: !!native && usingApple,
+          cancelWeb: !!cfg.webSales,
+        });
+        clearDevice(uid, false);
+        await exit();
+      },
+      async getPrice() {
+        return (await native.price()).price;
+      },
+      async restore() {
+        return recover(true);
+      },
+      async storeAction() {
+        if (account.subscription?.appleActive) {
+          await native.manage();
+          return 'managed';
+        }
+        if (!account.store || account.plus || account.subscription?.needsPortal) throw Error('Unavailable');
+        const binding = await call('streakPurchaseAccount');
+        if (!binding.canPurchase) return 'active';
+        const previous = await recover();
+        if (previous === 'restored') return previous;
+        const result = await native.purchase({ token: binding.token });
+        if (result.state !== 'purchased') return result.state;
+        return (await verifyItem(result)) ? 'purchased' : 'empty';
+      },
+      sync(update, onError) {
+        if (!F.onSnapshot || !cfg.firebase.appId) return;
+        stops.push(
+          F.onSnapshot(
+            owner,
+            (doc) => {
+              if (!shuttingDown && !doc.metadata.hasPendingWrites && doc.exists())
+                update('profile', doc.data());
+            },
+            onError,
+          ),
+        );
+        stops.push(
+          F.onSnapshot(
+            days,
+            (snap) => {
+              if (shuttingDown) return;
+              const changed = {};
+              for (const { doc, type } of snap.docChanges()) {
+                if (!doc.metadata.hasPendingWrites && type !== 'removed') changed[doc.id] = doc.data();
+              }
+              if (Object.keys(changed).length) update('days', changed);
+            },
+            onError,
+          ),
+        );
+      },
       uid,
       name: user.displayName || user.email || 'Streak member',
       preview: false,
@@ -251,44 +462,52 @@ const Accounts = (() => {
         }
       },
       flush: () => F.waitForPendingWrites(db),
-      async signOut() {
-        await Auth.signOut(auth);
-        location.reload();
-      },
+      signOut: exit,
       watch(change, error) {
         let timer;
-        F.onSnapshot(
-          access,
-          (snap) => {
-            clearTimeout(timer);
-            const record = snap.data();
-            const update = () => {
-              account.subscription = record;
-              account.plus = valid(record);
-              change();
-            };
-            update();
-            if (account.plus) {
-              const expiry = record.until.toMillis();
-              const checkExpiry = () => {
-                if (expiry <= Date.now()) update();
-                else timer = setTimeout(checkExpiry, Math.min(expiry - Date.now(), 86400000));
+        if (account.store) {
+          native.addListener('storeChanged', () => recover().catch(error));
+          recover().catch(error);
+        }
+        stops.push(() => clearTimeout(timer));
+        stops.push(
+          F.onSnapshot(
+            access,
+            (snap) => {
+              clearTimeout(timer);
+              const record = snap.data();
+              const update = () => {
+                account.subscription = record;
+                account.plus = valid(record);
+                change();
               };
-              checkExpiry();
-            }
-          },
-          () => {
-            account.plus = false;
-            change();
-            error();
-          },
+              update();
+              if (account.plus) {
+                const expiry = record.until.toMillis();
+                const checkExpiry = () => {
+                  if (expiry <= Date.now()) update();
+                  else timer = setTimeout(checkExpiry, Math.min(expiry - Date.now(), 86400000));
+                };
+                checkExpiry();
+              }
+            },
+            () => {
+              account.plus = false;
+              change();
+              error();
+            },
+          ),
         );
-        Auth.onAuthStateChanged(auth, (current) => {
-          if (current?.uid !== uid) location.reload();
-        });
+        stops.push(
+          Auth.onAuthStateChanged(auth, (current) => {
+            if (!shuttingDown && current?.uid !== uid) location.reload();
+          }),
+        );
       },
       async billing(action) {
-        const { data: result } = await billing({ action });
+        if (!account.webSales || (account.subscription?.appleActive && !account.subscription?.needsPortal))
+          throw Error('Unavailable');
+        const result = await call('streakBilling', { action });
         const url = new URL(result.url);
         if (!['https://checkout.stripe.com', 'https://billing.stripe.com'].includes(url.origin))
           throw Error('Invalid billing destination');
@@ -299,7 +518,7 @@ const Accounts = (() => {
   }
   async function start() {
     $('gate-flame').innerHTML = Flame.drawing('', 0);
-    if ('serviceWorker' in navigator && ['http:', 'https:'].includes(location.protocol)) {
+    if (!cfg.native && 'serviceWorker' in navigator && ['http:', 'https:'].includes(location.protocol)) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }
     try {

@@ -3604,3 +3604,72 @@ body.locked {
 .best-summary div b {
   flex: none;
 }
+
+.account-tools button {
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  min-height: 50px;
+}
+.account-tools .danger {
+  color: #bc352b;
+}
+[data-theme='dark'] .danger {
+  color: #ff8e84;
+}
+#delete-now {
+  background: #aa3029;
+  color: white;
+}
+#delete-now:disabled,
+#plan-action:disabled {
+  opacity: 0.45;
+}
+.legal-links {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin: 8px 0 0;
+  flex-wrap: wrap;
+}
+.legal-links button {
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--mute);
+  min-height: 40px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.help-dialog {
+  width: min(550px, 94vw);
+  padding: 20px;
+}
+.help-dialog button {
+  font-size: 25px;
+}
+.help-dialog iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  height: min(68dvh, 670px);
+  border-radius: 6px;
+}
+.plan-option #plan-price {
+  display: inline;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+#abtn {
+  background: #000;
+  color: white;
+  border: 1px solid var(--control-line);
+}
+[data-theme='dark'] #abtn {
+  background: #fff;
+  color: #111;
+}
+#google-form .primary {
+  min-height: 50px;
+}
