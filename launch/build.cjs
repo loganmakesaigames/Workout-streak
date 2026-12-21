@@ -100,6 +100,11 @@ for (const native of [false, true]) {
   if (native && release) write('release-ready.json', '{}');
   else if (fs.existsSync(marker)) fs.unlinkSync(marker);
   let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  // Test builds can be shared by URL but should stay out of search results.
+  const page = (source) =>
+    cloud && !release
+      ? source.replace('<head>', '<head>\n    <meta name="robots" content="noindex, nofollow" />')
+      : source;
   if (cloud && !config.deletion) {
     html = html.replace(
       'Keep your streak across devices. A free account is created the first time you sign in.',
@@ -108,13 +113,13 @@ for (const native of [false, true]) {
   }
   write(
     'index.html',
-    html.replace(
+    page(html).replace(
       '<script src="accounts.js">',
       '<script src="services.js"></script>\n<script src="accounts.js">',
     ),
   );
   const hasContact = settings.supportEmail && settings.publisher;
-  if ((cloud && !config.deletion) || hasContact) {
+  if (cloud || hasContact) {
     let help = fs.readFileSync(path.join(root, 'support.html'), 'utf8');
     if (cloud && !config.deletion) {
       help = help.replace(
@@ -140,7 +145,7 @@ for (const native of [false, true]) {
           '</a></p>',
       );
     }
-    write('support.html', help);
+    write('support.html', page(help));
   }
   buildSync({
     entryPoints: [path.join(__dirname, 'services.js')],
