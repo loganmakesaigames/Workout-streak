@@ -3,6 +3,8 @@ const Accounts = (() => {
   const $ = (id) => document.getElementById(id);
   const cfg = window.STREAK_CONFIG || (location.protocol === 'file:' ? { mode: 'preview' } : {});
   const legacyKey = 'workout-streak-v1';
+  // Set once the workouts saved by the original app are in an account ('1') or were declined ('skipped').
+  const importedKey = 'streak-preview-imported';
   const sessionKey = 'streak-preview-session';
   const lastKey = 'streak-preview-name';
   const prefix = 'streak-preview-v1:';
@@ -32,7 +34,15 @@ const Accounts = (() => {
   function fieldKey(name) {
     return prefix + name.normalize('NFKC').toLowerCase();
   }
-  // Passwords stay on this device. Only the tab session retains the unlocked key.
+  // Passwords are never stored. The unlocked key stays on this device until sign-out, because
+  // iPhone ends the tab session whenever a Home Screen app closes and there is no password reset.
+  function remember(session) {
+    localStorage.setItem(sessionKey, JSON.stringify(session));
+  }
+  function forget() {
+    localStorage.removeItem(sessionKey);
+    sessionStorage.removeItem(sessionKey);
+  }
   async function derive(pass, salt) {
     const material = await crypto.subtle.importKey('raw', encode.encode(pass), 'PBKDF2', false, [
       'deriveBits',
@@ -87,33 +97,47 @@ const Accounts = (() => {
         localStorage.removeItem(lastKey);
         clearDevice(salt, true);
         await window.StreakAlerts?.clear().catch(() => {});
-        sessionStorage.removeItem(sessionKey);
+        forget();
         location.reload();
       },
       async signOut() {
         await window.StreakAlerts?.clear().catch(() => {});
-        sessionStorage.removeItem(sessionKey);
+        forget();
         location.reload();
       },
     };
   }
   async function preview() {
     if (!window.crypto?.subtle) throw Error('Open Streak over HTTPS to use preview accounts.');
-    const session = read(sessionKey, sessionStorage);
+    navigator.storage?.persist?.().catch(() => {});
+    const existing = read(legacyKey);
+    const canImport = !!existing && !existing.uid && Array.isArray(existing.ex);
+    // Accounts made without the import still get the earlier workouts. app.js merges them in.
+    const open = (account) => {
+      if (canImport && !localStorage.getItem(importedKey)) {
+        account.earlier = existing;
+        account.adopted = () => localStorage.setItem(importedKey, '1');
+      }
+      return account;
+    };
+    const session = read(sessionKey) || read(sessionKey, sessionStorage);
     if (session?.name && session.secret) {
       const record = read(fieldKey(session.name));
       if (record) {
         try {
-          return await vault(session.name, session.secret, record.salt, record);
+          const account = await vault(session.name, session.secret, record.salt, record);
+          remember(session);
+          return open(account);
         } catch {
-          sessionStorage.removeItem(sessionKey);
+          forget();
         }
       }
     }
     const last = localStorage.getItem(lastKey);
-    const existing = read(legacyKey);
-    const canImport =
-      !existing?.uid && Array.isArray(existing?.ex) && !localStorage.getItem('streak-preview-imported');
+    const earlier = Object.values(existing?.days || {}).filter((day) => day?.complete).length;
+    $('import-count').textContent = earlier
+      ? `(${earlier} completed ${earlier === 1 ? 'day' : 'days'})`
+      : '';
     let create = !last;
     function display() {
       $('preview-form').hidden = false;
@@ -127,7 +151,7 @@ const Accounts = (() => {
       $('profile-pass').autocomplete = create ? 'new-password' : 'current-password';
       $('profile-pass').value = '';
       $('import-old').hidden = !create || !canImport;
-      $('import-check').checked = false;
+      $('import-check').checked = canImport;
       message('');
       busy(false);
     }
@@ -155,20 +179,22 @@ const Accounts = (() => {
           const secret = await derive(pass, salt);
           const account = await vault(name, secret, salt, saved);
           if (create) {
-            const importing =
-              canImport && $('import-check').checked && !localStorage.getItem('streak-preview-imported');
+            const importing = canImport && $('import-check').checked;
             account.data = importing ? existing : {};
+            // The original app was an exercise checklist, so keep that list on screen.
+            account.plus = importing;
             await account.save(account.data);
-            if (importing) localStorage.setItem('streak-preview-imported', '1');
+            if (canImport) localStorage.setItem(importedKey, importing ? '1' : 'skipped');
           }
-          sessionStorage.setItem(sessionKey, JSON.stringify({ name, secret }));
+          remember({ name, secret });
           localStorage.setItem(lastKey, name);
           $('profile-pass').value = '';
-          resolve(account);
+          resolve(open(account));
         } catch (err) {
           message(
             err.name === 'OperationError'
-              ? 'Check your test password and try again.'
+              ? 'Check your test password and try again.' +
+                  (canImport ? ' If you forgot it, create a new account to bring in your earlier workouts.' : '')
               : 'Couldn’t open this account. Check that browser storage is available.',
           );
           busy(false);

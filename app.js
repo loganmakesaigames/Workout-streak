@@ -198,6 +198,50 @@ function runStreak(account) {
     if ('pu' in v) S.pu = +v.pu || 0;
   }
 
+  // Merge workouts saved by the original app into an account that was made without importing them.
+  // Nothing already in the account is removed, and the original record is left in place.
+  function adopt(old) {
+    const names = new Map(Training.exercises(old.ex).map((e) => [e.id, e]));
+    const finished = (d) => d.finished || (d.complete && !d.quick ? ['main'] : []);
+    for (const [k, raw] of Object.entries(old.days || {})) {
+      if (!DAYKEY.test(k) || !raw?.done || typeof raw.done !== 'object') continue;
+      const was = cleanDay(k, raw),
+        now = S.days[k];
+      for (const id in was.done)
+        if (!was.labels[id] && names.has(id))
+          was.labels = { ...was.labels, [id]: { name: names.get(id).name, note: names.get(id).note } };
+      if (!now) {
+        S.days[k] = was;
+        continue;
+      }
+      const list = [...new Set([...finished(was), ...finished(now)])];
+      S.days[k] = {
+        ...was,
+        ...now,
+        done: { ...was.done, ...now.done },
+        labels: { ...was.labels, ...now.labels },
+        finished: list,
+        complete: was.complete || now.complete,
+        quick: (was.quick || now.quick) && !list.length,
+        u: Math.max(was.u, now.u),
+      };
+    }
+    const untouched =
+      S.book.items.length === 1 &&
+      S.ex.length === DEF.length &&
+      DEF.every((e, i) => S.ex[i].id === e.id && S.ex[i].name === e.name && S.ex[i].reps === e.reps);
+    const rows = [...names.values()];
+    if (rows.length && untouched) S.book = Training.restore(old.book, rows);
+    else if (rows.length) Training.make(S.book, 'Earlier workout', rows);
+    if (Array.isArray(old.goals)) {
+      const goals = new Map(old.goals.map((g) => [String(g.from || ''), g.goal]));
+      for (const g of S.goals) if (g.from || !goals.has('')) goals.set(g.from, g.goal);
+      apply({ goals: [...goals].map(([from, goal]) => ({ from, goal })) });
+    }
+    S.pu = Date.now();
+    account.plus = true;
+  }
+
   // Streak = workouts done since the last week that missed its goal.
   // The current week never resets (it is still in progress), nor does the first week.
   function stats() {
@@ -2652,6 +2696,8 @@ function runStreak(account) {
   }, 30000);
 
   apply(account.data || {});
+  const adopting = !!account.earlier;
+  if (adopting) adopt(account.earlier);
   if (!window.StreakNative && !standalone && location.protocol !== 'file:') {
     $('#instt').textContent = ios
       ? 'In Safari, tap Share, then Add to Home Screen.'
@@ -2664,6 +2710,16 @@ function runStreak(account) {
   membership();
   $('#gate').hidden = true;
   document.body.classList.remove('locked');
+  if (adopting) {
+    render();
+    persist('profile').then(
+      () => {
+        account.adopted();
+        toast('Your earlier workouts are back');
+      },
+      () => {},
+    );
+  }
   account.watch?.(membership, () => note('Couldn’t verify Pro. Your free streak is available.', 1));
   account.sync?.(
     (kind, data) => {
