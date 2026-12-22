@@ -4,7 +4,7 @@
 
 ## Phone preview
 
-Create an account with a username and unique test password. Accounts and workout records stay in the current browser. There is no password recovery. **Settings → Sign out** ends the current tab session. If you used the earlier version here, select the option to copy your workouts when you create your preview account. The original data stays on this device.
+Create an account with a username and unique test password. Accounts and workout records stay in the current browser. There is no password recovery. You stay signed in on the device until **Settings → Sign out**. If you used the earlier version here, its workouts are brought in when you create your preview account, or merged the next time you open an account made without them. Those accounts start with the Pro preview on so the exercise checklist stays visible. The original data stays on this device.
 
 | Plan | Included |
 | --- | --- |
