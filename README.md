@@ -2,9 +2,11 @@
 
 [Open Streak on your phone](https://loganmakesaigames.github.io/Workout-streak/)
 
+The [iPhone project and release instructions](launch/README.md) include Firebase emulator tests, native sign-in, local reminders and StoreKit. See the [store listing draft](launch/Store-listing.md). The public preview has no live subscriptions or cloud accounts.
+
 ## Phone preview
 
-Create an account with a username and unique test password. Accounts and workout records stay in the current browser. There is no password recovery. You stay signed in on the device until **Settings → Sign out**. If you used the earlier version here, its workouts are brought in when you create your preview account, or merged the next time you open an account made without them. Those accounts start with the Pro preview on so the exercise checklist stays visible. The original data stays on this device.
+Create an account with a username and unique test password. Accounts and workout records stay in the current browser unless you turn on sync. There is no password recovery. You stay signed in on the device until **Settings → Sign out**. If you used the earlier version here, its workouts are brought in when you create your preview account, or merged the next time you open an account made without them. Those accounts start with the Pro preview on so the exercise checklist stays visible. The original data stays on this device.
 
 | Plan | Included |
 | --- | --- |
@@ -12,6 +14,10 @@ Create an account with a username and unique test password. Accounts and workout
 | Streak Pro · $2.99 USD/month | Everything in Free, plus saved workouts, a weekly schedule, 8 templates, the exercise library, guided workouts, rest timers, set logging and progress reports |
 
 Tap the plan name in the header to switch between Free and Pro. The preview has no payment form, charges or automatic renewal. Sign-in with Google, cloud storage and subscription payments require a [separate backend deployment](backend/README.md).
+
+## Sync between devices
+
+**Settings → Sync devices** keeps one profile’s workouts the same on several devices. Choose **Get a code** on one and **Enter a code** on the others. Each day keeps the version changed last, and the routine and goals do the same as a set. Workouts are encrypted on the device with a key made from the code, so the online copy can’t be read without it. The plan, theme, reminders and sounds stay separate on each device. To set it up for another copy of the site, see [the setup](backend/README.md#sync-between-devices).
 
 ## Logging workouts
 
@@ -62,5 +68,6 @@ Each day you finish the routine adds one to your streak. After the first week, r
 - catalog.js indexes the library and handles search and spelling corrections.
 - app.js handles the workout, timer, history, preferences and data.
 - manifest.webmanifest, sw.js and icon files make up the installable web app.
+- sync.js links preview profiles on several devices. Its rules are in backend/sync.rules.
 - accounts.js handles preview and Google sign-in. The backend folder contains Firebase rules, Stripe functions and their tests.
 - Bundled fonts are DM Sans and Anton, licensed under the SIL Open Font License. Interface icons use Lucide. License files are included.

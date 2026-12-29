@@ -1,12 +1,13 @@
 // Offline support. App files: try the network first (so updates show up right away), fall back to the
 // saved copy when offline. Firebase library files never change for a given version, so they come from cache.
-const CACHE = 'streak-v13';
+const CACHE = 'streak-v14';
 const FILES = [
   './',
   './index.html',
   './config.js',
   './support.html',
   './app.js',
+  './sync.js',
   './accounts.js',
   './styles.css',
   './moves.js',
@@ -27,7 +28,7 @@ const STATIC = new Set(FILES.map((file) => new URL(file, self.registration.scope
 const FIREBASE = /^https:\/\/www\.gstatic\.com\/firebasejs\/\d+\.\d+\.\d+\/firebase-[a-z-]+\.js$/;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
@@ -62,7 +63,8 @@ self.addEventListener('fetch', (e) => {
   if (!STATIC.has(req.url)) return;
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
-      const net = fetch(req).then((res) => {
+      // Ask the server whether each file changed, so one page never mixes two versions.
+      const net = fetch(req, { cache: 'no-cache' }).then((res) => {
         if (res.ok) cache.put(req, res.clone());
         return res;
       });
