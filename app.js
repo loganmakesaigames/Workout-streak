@@ -1144,8 +1144,9 @@ function runStreak(account) {
     pu: S.pu,
   });
   const pending = new Set();
-  function persist(part) {
+  function persist(part, received) {
     const job = account.save(snapshot(), part);
+    if (!received) Sync.current?.touch();
     pending.add(job);
     job.then(
       () => pending.delete(job),
@@ -1538,11 +1539,107 @@ function runStreak(account) {
 
   function backupUI() {
     $('#where').textContent = account.preview
-      ? 'This preview lives in this browser. Copy a backup before clearing site data or switching devices. Backups contain your workout history in plain text.'
+      ? 'This preview lives in this browser. Copy a backup before clearing site data. Backups contain your workout history in plain text.'
       : 'Copy your streak and workouts to a private backup. Membership stays with your Streak account.';
     $('#who').textContent = account.name;
     $('#identity').textContent = account.preview ? 'Preview account · This browser only' : account.identity;
   }
+  // ---- Sync between devices ----
+  function syncAge(last) {
+    const minutes = Math.floor((Date.now() - last) / 60000);
+    if (!last) return 'Syncing…';
+    return minutes < 1 ? 'Synced just now' : minutes < 60 ? `Synced ${minutes} min ago` : 'Synced earlier today';
+  }
+  function syncUI() {
+    const sync = Sync.current;
+    $('#sync-panel').hidden = !sync;
+    if (!sync) return;
+    const { on, last, problem } = sync.state();
+    $('#sync-text').textContent = on
+      ? problem
+        ? Sync.explain(problem)
+        : syncAge(last) + '. Workouts you log on one device show up on the others.'
+      : problem === 'ended'
+        ? Sync.explain(problem)
+        : 'Keep the same streak on your phone and computer. Workouts are encrypted on this device before they’re sent.';
+    $('#sync-new').hidden = $('#sync-join').hidden = on;
+    $('#sync-show').hidden = $('#sync-stop').hidden = !on;
+    $('#identity').textContent = 'Preview account · ' + (on ? 'Synced between devices' : 'This browser only');
+  }
+  function syncCode() {
+    openPanel(
+      'sync',
+      'Your sync code',
+      `<p class="fine">On your other device, open Streak, go to Settings, choose <b>Enter a code</b> and type this. You only do it once.</p>
+      <output class="sync-code">${Sync.current.state().code}</output>
+      <p class="fine">Anyone with this code can see and change your workouts, so keep it to yourself.</p>
+      <button class="btn full" id="copy-code">${icon('copy')}Copy code</button>`,
+    );
+    $('#copy-code').onclick = () =>
+      navigator.clipboard.writeText(Sync.current.state().code).then(
+        () => toast('Code copied'),
+        () => toast('Type the code by hand'),
+      );
+  }
+  $('#sync-new').onclick = async (e) => {
+    const button = e.currentTarget;
+    button.disabled = true;
+    try {
+      await Sync.current.start();
+      syncCode();
+    } catch (err) {
+      toast(Sync.explain(err.code));
+    }
+    button.disabled = false;
+  };
+  $('#sync-show').onclick = syncCode;
+  $('#sync-join').onclick = () => {
+    openPanel(
+      'sync',
+      'Enter a code',
+      `<p class="fine">Type the code from your other device. Workouts from both devices are combined, and nothing is removed.</p>
+      <form id="sync-form"><input id="sync-input" aria-label="Sync code" placeholder="ABCD-EFGH-JKMN-PQRS" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="24" />
+      <p class="fine" id="sync-error" role="alert"></p>
+      <button class="primary" id="sync-go">Start syncing</button></form>`,
+    );
+    $('#sync-input').focus();
+    $('#sync-form').onsubmit = async (event) => {
+      event.preventDefault();
+      $('#sync-go').disabled = true;
+      $('#sync-error').textContent = 'Connecting…';
+      try {
+        await Sync.current.join($('#sync-input').value);
+        closePanel();
+        toast('Your devices are in sync');
+      } catch (err) {
+        if (!$('#sync-error')) return;
+        $('#sync-error').textContent = Sync.explain(err.code);
+        $('#sync-go').disabled = false;
+      }
+    };
+  };
+  $('#sync-stop').onclick = () => {
+    openPanel(
+      'sync',
+      'Stop syncing',
+      `<p class="fine">Your workouts stay on every device. You can also delete the online copy, which stops sync on your other devices too.</p>
+      <button class="btn full" id="sync-off">Stop on this device</button>
+      <button class="btn full" id="sync-erase">Stop everywhere and delete the online copy</button>`,
+    );
+    const stop = (erase) => async () => {
+      try {
+        await Sync.current.stop(erase);
+        closePanel();
+        toast('Sync is off');
+      } catch (err) {
+        toast(Sync.explain(err.code));
+      }
+    };
+    $('#sync-off').onclick = stop(false);
+    $('#sync-erase').onclick = stop(true);
+  };
+  setInterval(() => !document.hidden && syncUI(), 30000);
+
   function membership() {
     const plus = account.plus;
     document.body.classList.toggle('free', !plus);
@@ -2721,31 +2818,43 @@ function runStreak(account) {
     );
   }
   account.watch?.(membership, () => note('Couldn’t verify Pro. Your free streak is available.', 1));
-  account.sync?.(
-    (kind, data) => {
-      if (kind === 'profile') {
-        if (+data.pu <= S.pu) return;
-        if (dirty) {
-          note('Another device changed your routine. Reload before editing to keep its changes.', 1);
-          return;
-        }
-        apply(data);
-        buildList();
-        buildEditor();
-      } else {
-        let changed = false;
-        for (const [k, day] of Object.entries(data)) {
-          if (!DAYKEY.test(k) || !day?.done || +day.u <= (S.days[k]?.u || 0)) continue;
-          S.days[k] = cleanDay(k, day);
-          changed = true;
-        }
-        if (!changed) return;
+  // Takes in changes from another device. Returns whether anything here changed.
+  function receive(kind, data) {
+    if (kind === 'profile') {
+      if (+data.pu <= S.pu) return false;
+      if (dirty) {
+        note('Another device changed your routine. Reload before editing to keep its changes.', 1);
+        return false;
       }
-      if (modal.open && !['plans', 'delete'].includes(view)) closePanel();
-      render();
-    },
-    () => note('Sync paused. Check your connection and reload.', 1),
-  );
+      apply(data);
+      buildList();
+      buildEditor();
+    } else {
+      let changed = false;
+      for (const [k, day] of Object.entries(data)) {
+        if (!DAYKEY.test(k) || !day?.done || (S.days[k] && (+day.u || 0) <= (S.days[k].u || 0))) continue;
+        S.days[k] = cleanDay(k, day);
+        changed = true;
+      }
+      if (!changed) return false;
+    }
+    if (modal.open && !['plans', 'delete', 'sync'].includes(view)) closePanel();
+    render();
+    return true;
+  }
+  account.sync?.(receive, () => note('Sync paused. Check your connection and reload.', 1));
+  if (account.preview) {
+    Sync.current = Sync.attach({
+      uid: account.uid,
+      snapshot,
+      changed: syncUI,
+      async adopt({ days, ...plan }) {
+        const profile = receive('profile', plan);
+        if (receive('days', days) || profile) await persist('sync', true);
+      },
+    });
+    syncUI();
+  }
   const returned = new URL(location.href);
   if (!account.preview && returned.searchParams.has('billing')) {
     const result = returned.searchParams.get('billing');

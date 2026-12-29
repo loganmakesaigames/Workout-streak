@@ -3,4 +3,6 @@
 window.STREAK_CONFIG = {
   mode: 'preview',
   firebase: null,
+  // Sync between devices for preview profiles: { project: 'firebase-project-id' }. See backend/README.md.
+  sync: null,
 };

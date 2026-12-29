@@ -52,5 +52,18 @@ service cloud.firestore {
         ) || plus(uid));
       }
     }
+    // Encrypted copies for syncing devices. The record name comes from the person's secret code,
+    // so it can't be guessed, and nothing here can be listed.
+    match /streak-sync/{id} {
+      function valid() {
+        let d = request.resource.data;
+        return id.matches('^[a-f0-9]{64}$')
+          && d.keys().hasOnly(['v', 'iv', 'data']) && d.keys().hasAll(['v', 'iv', 'data'])
+          && d.v == 1 && d.iv is string && d.iv.size() == 16
+          && d.data is string && d.data.size() < 900000;
+      }
+      allow get, delete: if true;
+      allow create, update: if valid();
+    }
   }
 }

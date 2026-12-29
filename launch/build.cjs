@@ -68,6 +68,7 @@ const files = [
   'styles.css',
   'accounts.js',
   'app.js',
+  'sync.js',
   'moves.js',
   'flame.js',
   'catalog.js',

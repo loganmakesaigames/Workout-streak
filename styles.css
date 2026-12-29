@@ -3673,3 +3673,35 @@ body.locked {
 #google-form .primary {
   min-height: 50px;
 }
+
+/* Sync between devices */
+.sync-code {
+  display: block;
+  margin: 18px 0;
+  padding: 18px 8px;
+  border-radius: 14px;
+  background: var(--tint);
+  font-size: clamp(17px, 5.2vw, 24px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: center;
+  white-space: nowrap;
+  user-select: all;
+}
+#sync-input {
+  width: 100%;
+  min-height: 54px;
+  margin: 14px 0 4px;
+  font-size: 19px;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+}
+#sync-error {
+  min-height: 1.5em;
+}
+#sync-form .primary,
+#sync-off,
+#sync-erase {
+  margin-top: 10px;
+}

@@ -4,6 +4,18 @@ Start with the [current iPhone and cloud build instructions](../launch/README.md
 
 The published site runs a local phone preview. These server files are source code for a separate Firebase deployment. GitHub Pages cannot run them. No live subscription, merchant account or production credential is bundled.
 
+## Sync between devices
+
+This is separate from cloud accounts and needs only a free Firestore database:
+
+1. Create a Firebase project and a default Firestore database in production mode.
+2. Publish [sync.rules](sync.rules) under Firestore Database → Rules. A project that also runs cloud accounts uses firestore.rules, which includes the same section.
+3. In config.js, set `sync: { project: 'your-project-id' }`. The ID is public. No key or sign-in is involved.
+
+Records are encrypted in the browser and named by a hash of the code. The rules allow fetching or saving a record only by its exact name, and never listing them. Anyone can create records, so watch the usage page. The free Spark plan needs no payment method. If it reaches a limit, sync stops until the quota resets.
+
+Run `node --test tests/sync.test.cjs` for the merge and code tests.
+
 ## Preview and migration
 
 The preview accepts a local username and a unique test password. The account stays in the current browser. The encrypted workout record and tab session are separate from Firebase. Make a backup from each preview account before switching the hosted site to Google. Keep a copy of the preview build available for exports. **Restore** in Google mode merges workout dates and goals. Free restores completed check-ins. Pro can also import routines and detailed logs. Backups never grant a subscription.

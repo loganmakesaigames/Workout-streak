@@ -15,6 +15,10 @@ Create an account with a username and unique test password. Accounts and workout
 
 Tap the plan name in the header to switch between Free and Pro. The preview has no payment form, charges or automatic renewal. Sign-in with Google, cloud storage and subscription payments require a [separate backend deployment](backend/README.md).
 
+## Sync between devices
+
+When sync is set up, **Settings → Sync devices** keeps one profile’s workouts the same on several devices. Choose **Get a code** on one and **Enter a code** on the others. Each day keeps the version changed last, and the routine and goals do the same as a set. Workouts are encrypted on the device with a key made from the code, so the online copy can’t be read without it. The plan, theme, reminders and sounds stay separate on each device. To turn it on for a site, see [the setup](backend/README.md#sync-between-devices).
+
 ## Logging workouts
 
 On Free, tap **Log today’s workout**. Undo the check-in if needed. Logging exercises on the same day still counts as a single workout.
@@ -64,5 +68,6 @@ Each day you finish the routine adds one to your streak. After the first week, r
 - catalog.js indexes the library and handles search and spelling corrections.
 - app.js handles the workout, timer, history, preferences and data.
 - manifest.webmanifest, sw.js and icon files make up the installable web app.
+- sync.js links preview profiles on several devices. Its rules are in backend/sync.rules.
 - accounts.js handles preview and Google sign-in. The backend folder contains Firebase rules, Stripe functions and their tests.
 - Bundled fonts are DM Sans and Anton, licensed under the SIL Open Font License. Interface icons use Lucide. License files are included.
