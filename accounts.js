@@ -31,6 +31,8 @@ const Accounts = (() => {
     $('abtn').disabled = $('join').disabled = $('switch-login').disabled = $('gbtn').disabled = value;
     $('gate').setAttribute('aria-busy', String(value));
   }
+  // Right after an update a browser can briefly pair this file with an older page or sync.js.
+  const codes = () => typeof Sync !== 'undefined' && !!$('code-form') && !!Sync.ready?.();
   function fieldKey(name) {
     return prefix + name.normalize('NFKC').toLowerCase();
   }
@@ -74,8 +76,13 @@ const Accounts = (() => {
       name: value.name || name,
       data: value.data,
       plus: value.plus === true,
+      // The sync code and its key. Kept inside the encrypted record, so signing out locks them away too.
+      link: value.link || null,
+      coded: name[0] === '~',
       save(snapshot) {
-        const bytes = encode.encode(JSON.stringify({ name: this.name, plus: this.plus, data: snapshot }));
+        const bytes = encode.encode(
+          JSON.stringify({ name: this.name, plus: this.plus, link: this.link || undefined, data: snapshot }),
+        );
         const commit = async () => {
           const iv = random(12);
           const data = await crypto.subtle.encrypt(algorithm(iv), key, bytes);
@@ -133,12 +140,17 @@ const Accounts = (() => {
         }
       }
     }
+    if (codes()) {
+      const account = await withCode(existing, canImport);
+      if (account) return open(account);
+    }
     const last = localStorage.getItem(lastKey);
     const earlier = Object.values(existing?.days || {}).filter((day) => day?.complete).length;
     $('import-count').textContent = earlier
       ? `(${earlier} completed ${earlier === 1 ? 'day' : 'days'})`
       : '';
-    let create = !last;
+    let create = !last && !codes();
+    if ($('code-form')) $('code-form').hidden = true;
     function display() {
       $('preview-form').hidden = false;
       $('join-title').textContent = create ? 'Create account' : 'Sign in';
@@ -146,6 +158,9 @@ const Accounts = (() => {
       $('switch-login').textContent = create
         ? 'Already have an account? Sign in'
         : 'New here? Create an account';
+      // Where codes are available, passwords are only for opening an older profile.
+      $('switch-login').hidden = codes();
+      if ($('back-to-code')) $('back-to-code').hidden = !codes();
       $('profile-name').value = create ? '' : last || '';
       $('profile-name').placeholder = create ? 'Choose a name' : 'Your username';
       $('profile-pass').autocomplete = create ? 'new-password' : 'current-password';
@@ -160,6 +175,7 @@ const Accounts = (() => {
       create = !create;
       display();
     };
+    if ($('back-to-code')) $('back-to-code').onclick = () => location.reload();
     return new Promise((resolve) => {
       $('preview-form').onsubmit = async (event) => {
         event.preventDefault();
@@ -199,6 +215,82 @@ const Accounts = (() => {
           );
           busy(false);
         }
+      };
+    });
+  }
+
+  // Signing in with a code. The code opens the copy saved on this device if there is one, which also
+  // works offline, and otherwise the online copy. Resolves to nothing if a password is chosen instead.
+  async function withCode(existing, canImport) {
+    const form = $('code-form');
+    const lock = (value) => {
+      busy(value);
+      for (const el of form.elements) el.disabled = value;
+    };
+    // "~" keeps these records apart from usernames, which are typed by people.
+    const nameOf = (link) => '~' + link.id;
+    const passwords = Object.keys(localStorage).some((k) => k.startsWith(prefix) && k[prefix.length] !== '~');
+    form.hidden = false;
+    $('use-password').hidden = !passwords;
+    $('join-title').textContent = 'Sign in';
+    message('');
+    lock(false);
+    async function enter(link, data, fresh) {
+      const name = nameOf(link);
+      const saved = read(fieldKey(name));
+      const account = await vault(name, link.key, saved?.salt || pack(random(16)), saved);
+      if (!saved) {
+        account.name = 'My streak';
+        account.data = data || {};
+        account.plus = !!data?.plus;
+      }
+      account.link = link;
+      account.fresh = fresh;
+      await account.save(account.data || {});
+      remember({ name, secret: link.key });
+      return account;
+    }
+    return new Promise((resolve) => {
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        lock(true);
+        message('Signing in…');
+        try {
+          const link = await Sync.link($('login-code').value);
+          const here = read(fieldKey(nameOf(link)));
+          const data = here ? null : await Sync.fetch(link);
+          const account = await enter({ ...link, live: true }, data);
+          $('login-code').value = '';
+          resolve(account);
+        } catch (err) {
+          message(
+            err.code === 'offline'
+              ? 'Connect to the internet to sign in on this device the first time.'
+              : err.code === 'missing'
+                ? 'No streak uses that code. Check it for typos.'
+                : Sync.explain(err.code),
+          );
+          lock(false);
+          $('login-code').focus();
+        }
+      };
+      $('new-streak').onclick = async () => {
+        lock(true);
+        message('Starting your streak…');
+        try {
+          const link = await Sync.link(Sync.newCode());
+          // The original app was an exercise checklist, so people who used it keep that list on screen.
+          const account = await enter(link, canImport ? { ...existing, plus: true } : null, true);
+          if (canImport) localStorage.setItem(importedKey, '1');
+          resolve(account);
+        } catch {
+          message('Couldn’t start. Check that browser storage is available.');
+          lock(false);
+        }
+      };
+      $('use-password').onclick = () => {
+        form.hidden = true;
+        resolve(null);
       };
     });
   }

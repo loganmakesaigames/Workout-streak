@@ -640,7 +640,7 @@
             </section>
 
             <section class="panel card" id="sync-panel" hidden>
-              <h2>Sync devices</h2>
+              <h2>Your code</h2>
               <p class="fine" id="sync-text" role="status"></p>
               <div class="row">
                 <button class="btn act" id="sync-new">Get a code</button
@@ -735,6 +735,25 @@
         </div>
         <div class="join-body">
           <h1 id="join-title">Streak</h1>
+          <form id="code-form" hidden>
+            <p class="fine">Your code is your sign-in. There’s no password to remember.</p>
+            <label
+              >Your code<input
+                id="login-code"
+                autocomplete="off"
+                autocapitalize="characters"
+                autocorrect="off"
+                spellcheck="false"
+                maxlength="24"
+                placeholder="ABCD-EFGH-JKMN"
+            /></label>
+            <button class="primary" type="submit">Sign in</button>
+            <button class="btn full" type="button" id="new-streak">Start a new streak</button>
+            <p class="fine code-help">
+              Using Streak on another device? Open it there and go to <b>Settings → Your code</b>.
+            </p>
+            <button type="button" id="use-password" class="textbtn" hidden>Use a username and password</button>
+          </form>
           <form id="preview-form" hidden>
             <p class="fine">
               Phone preview · Saved on this device only. You stay signed in until you sign out. Use a unique test
@@ -766,6 +785,7 @@
             >
             <button class="primary" id="join" type="submit">Create free account</button>
             <button type="button" id="switch-login" class="textbtn">Sign in</button>
+            <button type="button" id="back-to-code" class="textbtn" hidden>Use a code instead</button>
           </form>
           <div id="google-form" hidden>
             <p class="fine">

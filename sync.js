@@ -1,11 +1,13 @@
-// Optional sync between devices for preview profiles. One device makes a code and the others
-// enter it. The code never leaves the devices: it unlocks the data and names the online record,
-// so the database only ever holds something nobody can read or look up without the code.
+// Codes for preview profiles. A code signs in on any device and keeps them all in step. It never
+// leaves the devices: it unlocks the data and names the online record, so the database only ever
+// holds something nobody can read or look up without the code.
 const Sync = (() => {
   const cfg = window.STREAK_CONFIG?.sync;
   // No I, L, O, U, 0 or 1, because they are easy to mix up when typing from another screen.
   const letters = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
-  const size = 16;
+  const size = 12;
+  // The first codes had 16 characters and still work.
+  const sizes = [12, 16];
   const encode = new TextEncoder();
   const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   const pack = (bytes) => {
@@ -26,7 +28,7 @@ const Sync = (() => {
   const show = (code) => code.replace(/(.{4})(?=.)/g, '$1-');
   function clean(text) {
     const code = String(text).toUpperCase().replace(/[^A-Z0-9]/g, '');
-    return code.length === size && [...code].every((c) => letters.includes(c)) ? code : '';
+    return sizes.includes(code.length) && [...code].every((c) => letters.includes(c)) ? code : '';
   }
   async function derive(code) {
     const material = await crypto.subtle.importKey('raw', encode.encode(code), 'PBKDF2', false, ['deriveBits']);
@@ -137,11 +139,25 @@ const Sync = (() => {
     };
   }
 
-  // `app` is the open profile: snapshot() returns its data and adopt(data) takes in newer data.
+  const ready = () => !!cfg?.project && !!window.crypto?.subtle;
+  // Checks a typed code and works out its key, without needing a connection.
+  async function openLink(text) {
+    const code = clean(text);
+    if (!code) throw new SyncError('code');
+    return derive(code);
+  }
+  async function fetchCopy(from) {
+    const saved = await store(from).read();
+    if (!saved) throw new SyncError('missing');
+    return saved.data;
+  }
+
+  // `app` is the open profile: snapshot() returns its data, adopt(data) takes in newer data,
+  // link is its code, if it has one, and keep(link) saves a new one.
   function attach(app) {
-    if (!cfg?.project || !window.crypto?.subtle) return null;
+    if (!ready()) return null;
     const slot = 'streak-preview-' + app.uid + '-sync';
-    let link = null,
+    let link = app.link || null,
       remote = null,
       version = '',
       running = null,
@@ -150,11 +166,13 @@ const Sync = (() => {
       timer = 0,
       last = 0,
       problem = '';
+    // The first version kept the code outside the encrypted record. Move it in.
     try {
-      link = JSON.parse(localStorage.getItem(slot));
+      const old = app.keep && JSON.parse(localStorage.getItem(slot));
+      if (!link && old?.id && old.key) app.keep((link = old));
+      if (old) localStorage.removeItem(slot);
     } catch {}
-    if (link?.id && link.key) remote = store(link);
-    else link = null;
+    if (link) remote = store(link);
     const changed = () => app.changed?.(me.state());
 
     async function round() {
@@ -181,7 +199,7 @@ const Sync = (() => {
         if (target !== remote) return;
         if (pull) await app.adopt(data);
         last = Date.now();
-        if (!link.live) localStorage.setItem(slot, JSON.stringify(Object.assign(link, { live: true })));
+        if (!link.live) app.keep((link = { ...link, live: true }));
         return;
       }
     }
@@ -214,8 +232,7 @@ const Sync = (() => {
       problem = '';
       waiting = false;
       remote = link && store(link);
-      if (link) localStorage.setItem(slot, JSON.stringify(link));
-      else localStorage.removeItem(slot);
+      app.keep(link);
     }
     const me = {
       state: () => ({ on: !!link, code: link ? show(link.code) : '', last, problem, busy: !!running }),
@@ -238,10 +255,8 @@ const Sync = (() => {
         return me.state();
       },
       async join(text) {
-        const code = clean(text);
-        if (!code) throw new SyncError('code');
-        const next = await derive(code);
-        if (!(await store(next).read())) throw new SyncError('missing');
+        const next = await openLink(text);
+        await fetchCopy(next);
         use(next);
         await run();
         return me.state();
@@ -262,7 +277,7 @@ const Sync = (() => {
 
   const WHY = {
     offline: 'No connection. Your changes are saved here and sync when you’re back online.',
-    code: 'That code isn’t complete. It has 16 letters and numbers.',
+    code: 'That code isn’t complete. It has 12 letters and numbers.',
     ended: 'The online copy was deleted from another device, so sync is off. Your workouts are still here.',
     missing: 'No device uses that code. Check it for typos.',
     unreadable: 'The online copy couldn’t be opened. Stop syncing, then start again with a new code.',
@@ -270,5 +285,5 @@ const Sync = (() => {
     refused: 'Sync isn’t available right now. Your changes are saved on this device.',
   };
   const explain = (code) => WHY[code] || WHY.refused;
-  return { attach, combine, clean, show, newCode, derive, explain, current: null };
+  return { attach, combine, clean, show, newCode, derive, explain, ready, link: openLink, fetch: fetchCopy, current: null };
 })();
