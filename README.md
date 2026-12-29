@@ -6,7 +6,9 @@ The [iPhone project and release instructions](launch/README.md) include Firebase
 
 ## Phone preview
 
-Create an account with a username and unique test password. Accounts and workout records stay in the current browser unless you turn on sync. There is no password recovery. You stay signed in on the device until **Settings → Sign out**. If you used the earlier version here, its workouts are brought in when you create your preview account, or merged the next time you open an account made without them. Those accounts start with the Pro preview on so the exercise checklist stays visible. The original data stays on this device.
+Choose **Start a new streak** and you’re in. Streak gives you a 12-character code, which is how you sign in on any device. There is no password. You stay signed in until **Settings → Sign out**, which shows the code again first. Workouts are encrypted in the browser with a key made from the code, and one encrypted copy is kept online so the code works everywhere.
+
+Profiles made with a username and password still open under **Use a username and password** on the device that has them. Their passwords can’t be reset, so choose **Settings → Your code → Get a code** while signed in to switch to a code. Workouts from the first version of Streak on the device are brought into a new profile, with the Pro preview on so the exercise checklist stays visible. The original data stays on this device.
 
 | Plan | Included |
 | --- | --- |
@@ -15,9 +17,9 @@ Create an account with a username and unique test password. Accounts and workout
 
 Tap the plan name in the header to switch between Free and Pro. The preview has no payment form, charges or automatic renewal. Sign-in with Google, cloud storage and subscription payments require a [separate backend deployment](backend/README.md).
 
-## Sync between devices
+## Codes and sync
 
-**Settings → Sync devices** keeps one profile’s workouts the same on several devices. Choose **Get a code** on one and **Enter a code** on the others. Each day keeps the version changed last, and the routine and goals do the same as a set. Workouts are encrypted on the device with a key made from the code, so the online copy can’t be read without it. The plan, theme, reminders and sounds stay separate on each device. To set it up for another copy of the site, see [the setup](backend/README.md#sync-between-devices).
+A code opens the same profile on every device. Each day keeps the version changed last, and the routine and goals do the same as a set. The plan, theme, reminders and sounds stay separate on each device. **Settings → Your code** shows the code, stops syncing or deletes the online copy. To set codes up for another copy of the site, see [the setup](backend/README.md#sync-between-devices). Without that setup, Streak uses a username and password kept on the device.
 
 ## Logging workouts
 

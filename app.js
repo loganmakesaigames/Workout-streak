@@ -1561,19 +1561,19 @@ function runStreak(account) {
     $('#sync-text').textContent = on
       ? problem
         ? Link.explain(problem)
-        : syncAge(last) + '. Workouts you log on one device show up on the others.'
+        : syncAge(last) + '. Sign in with your code on any device to see the same streak.'
       : problem === 'ended'
         ? Link.explain(problem)
-        : 'Keep the same streak on your phone and computer. Workouts are encrypted on this device before they’re sent.';
+        : 'Get a code to sign in without a password and keep the same streak on every device. Workouts are encrypted here before they’re sent.';
     $('#sync-new').hidden = $('#sync-join').hidden = on;
     $('#sync-show').hidden = $('#sync-stop').hidden = !on;
-    $('#identity').textContent = 'Preview account · ' + (on ? 'Synced between devices' : 'This browser only');
+    $('#identity').textContent = on ? 'Signed in with a code' : 'Preview account · This browser only';
   }
-  function syncCode() {
+  function syncCode(first) {
     openPanel(
       'sync',
-      'Your sync code',
-      `<p class="fine">On your other device, open Streak, go to Settings, choose <b>Enter a code</b> and type this. You only do it once.</p>
+      'Your code',
+      `<p class="fine">${first === true ? 'This is how you sign in, so save it somewhere safe. A screenshot or a note works well.' : 'Type this on another device to open the same streak there. It’s also how you get back in here.'}</p>
       <output class="sync-code">${Link.current.state().code}</output>
       <p class="fine">Anyone with this code can see and change your workouts, so keep it to yourself.</p>
       <button class="btn full" id="copy-code">${icon('copy')}Copy code</button>`,
@@ -1596,7 +1596,7 @@ function runStreak(account) {
       }
       button.disabled = false;
     };
-    $('#sync-show').onclick = syncCode;
+    $('#sync-show').onclick = () => syncCode();
     $('#sync-join').onclick = () => {
       openPanel(
         'sync',
@@ -1892,7 +1892,28 @@ function runStreak(account) {
     };
   }
   for (const selector of ['#membership', '#manage-plan', '#compare']) $(selector).onclick = plans;
-  $('#signout').onclick = async () => {
+  // Say how to get back in before signing out, because neither a password nor a code can be reset.
+  function leaving() {
+    const code = Link?.current?.state().code;
+    openPanel(
+      'signout',
+      'Sign out',
+      code
+        ? `<p class="fine">You’ll need this code to get back in. Save it first.</p><output class="sync-code">${code}</output><button class="primary" id="leave">Sign out</button>`
+        : `<p class="fine">You’ll need your password to get back in, and it can’t be reset. If you’re not sure you remember it, get a code first.</p>${Link?.current ? '<button class="primary" id="leave-code">Get a code</button>' : ''}<button class="btn full" id="leave">Sign out anyway</button>`,
+    );
+    $('#leave').onclick = () => {
+      closePanel();
+      signOut();
+    };
+    if ($('#leave-code'))
+      $('#leave-code').onclick = () => {
+        closePanel();
+        $('#sync-new').click();
+      };
+  }
+  $('#signout').onclick = () => (account.preview ? leaving() : signOut());
+  async function signOut() {
     if (dirty && !confirm('Sign out and discard unsaved routine edits?')) return;
     $('#signout').disabled = true;
     try {
@@ -1909,7 +1930,7 @@ function runStreak(account) {
       $('#signout').disabled = false;
       toast('Check your connection and try signing out again.');
     }
-  };
+  }
 
   function show(v) {
     for (const k in TITLES) {
@@ -2843,7 +2864,7 @@ function runStreak(account) {
       }
       if (!changed) return false;
     }
-    if (modal.open && !['plans', 'delete', 'sync'].includes(view)) closePanel();
+    if (modal.open && !['plans', 'delete', 'sync', 'signout'].includes(view)) closePanel();
     render();
     return true;
   }
@@ -2851,6 +2872,11 @@ function runStreak(account) {
   if (account.preview && Link) {
     Link.current = Link.attach({
       uid: account.uid,
+      link: account.link,
+      keep(link) {
+        account.link = link;
+        persist('link', true);
+      },
       snapshot,
       changed: syncUI,
       async adopt({ days, ...plan }) {
@@ -2859,6 +2885,7 @@ function runStreak(account) {
       },
     });
     syncUI();
+    if (account.fresh) syncCode(true);
   }
   const returned = new URL(location.href);
   if (!account.preview && returned.searchParams.has('billing')) {

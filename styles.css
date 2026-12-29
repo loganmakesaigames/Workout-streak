@@ -3681,7 +3681,7 @@ body.locked {
   padding: 18px 8px;
   border-radius: 14px;
   background: var(--tint);
-  font-size: clamp(17px, 5.2vw, 24px);
+  font-size: clamp(20px, 6vw, 28px);
   font-weight: 700;
   letter-spacing: 0.02em;
   text-align: center;
@@ -3703,5 +3703,24 @@ body.locked {
 #sync-form .primary,
 #sync-off,
 #sync-erase {
+  margin-top: 10px;
+}
+#login-code {
+  letter-spacing: 0.08em;
+  font-size: 19px;
+  text-align: center;
+  text-transform: uppercase;
+}
+#code-form .btn {
+  width: 100%;
+  margin-top: 10px;
+  min-height: 50px;
+}
+#code-form .code-help {
+  margin: 18px 0 6px;
+  text-align: center;
+}
+#leave,
+#leave-code {
   margin-top: 10px;
 }

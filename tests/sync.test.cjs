@@ -12,10 +12,11 @@ const day = (u, extra) => ({ done: {}, complete: true, u, ...extra });
 test('Codes survive spaces, dashes and lower case, and reject typos', () => {
   for (let i = 0; i < 50; i++) {
     const code = S.newCode();
-    assert.match(code, /^[A-HJKMNP-TV-Z2-9]{16}$/);
+    assert.match(code, /^[A-HJKMNP-TV-Z2-9]{12}$/);
     assert.equal(S.clean(' ' + S.show(code).toLowerCase().replace(/-/g, ' ') + ' '), code);
   }
   assert.equal(S.show('ABCDEFGHJKMNPQRS'), 'ABCD-EFGH-JKMN-PQRS');
+  assert.equal(S.clean('abcd-efgh-jkmn-pqrs'), 'ABCDEFGHJKMNPQRS');
   for (const bad of ['', 'ABCD', 'ABCDEFGHJKMNPQR0', 'ABCDEFGHJKMNPQRSA']) assert.equal(S.clean(bad), '');
 });
 
