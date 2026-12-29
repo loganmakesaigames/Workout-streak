@@ -41,6 +41,8 @@ function runStreak(account) {
   let reduce = motionPreference.matches;
   const CROSS = '<svg class="icon x" aria-hidden="true"><use href="#i-x"/></svg>';
   const TITLES = { today: 'Today', prog: 'Progress', set: 'Settings' };
+  // Right after an update a browser can briefly pair this file with an older page that has no sync.
+  const Link = typeof Sync !== 'undefined' && $('#sync-panel') ? Sync : null;
   const LS = 'streak-' + (account.preview ? 'preview-' : 'google-') + account.uid,
     DAYKEY = /^\d{4}-\d\d-\d\d$/;
   const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -1146,7 +1148,7 @@ function runStreak(account) {
   const pending = new Set();
   function persist(part, received) {
     const job = account.save(snapshot(), part);
-    if (!received) Sync.current?.touch();
+    if (!received) Link?.current?.touch();
     pending.add(job);
     job.then(
       () => pending.delete(job),
@@ -1551,16 +1553,17 @@ function runStreak(account) {
     return minutes < 1 ? 'Synced just now' : minutes < 60 ? `Synced ${minutes} min ago` : 'Synced earlier today';
   }
   function syncUI() {
-    const sync = Sync.current;
+    if (!Link) return;
+    const sync = Link.current;
     $('#sync-panel').hidden = !sync;
     if (!sync) return;
     const { on, last, problem } = sync.state();
     $('#sync-text').textContent = on
       ? problem
-        ? Sync.explain(problem)
+        ? Link.explain(problem)
         : syncAge(last) + '. Workouts you log on one device show up on the others.'
       : problem === 'ended'
-        ? Sync.explain(problem)
+        ? Link.explain(problem)
         : 'Keep the same streak on your phone and computer. Workouts are encrypted on this device before they’re sent.';
     $('#sync-new').hidden = $('#sync-join').hidden = on;
     $('#sync-show').hidden = $('#sync-stop').hidden = !on;
@@ -1571,73 +1574,75 @@ function runStreak(account) {
       'sync',
       'Your sync code',
       `<p class="fine">On your other device, open Streak, go to Settings, choose <b>Enter a code</b> and type this. You only do it once.</p>
-      <output class="sync-code">${Sync.current.state().code}</output>
+      <output class="sync-code">${Link.current.state().code}</output>
       <p class="fine">Anyone with this code can see and change your workouts, so keep it to yourself.</p>
       <button class="btn full" id="copy-code">${icon('copy')}Copy code</button>`,
     );
     $('#copy-code').onclick = () =>
-      navigator.clipboard.writeText(Sync.current.state().code).then(
+      navigator.clipboard.writeText(Link.current.state().code).then(
         () => toast('Code copied'),
         () => toast('Type the code by hand'),
       );
   }
-  $('#sync-new').onclick = async (e) => {
-    const button = e.currentTarget;
-    button.disabled = true;
-    try {
-      await Sync.current.start();
-      syncCode();
-    } catch (err) {
-      toast(Sync.explain(err.code));
-    }
-    button.disabled = false;
-  };
-  $('#sync-show').onclick = syncCode;
-  $('#sync-join').onclick = () => {
-    openPanel(
-      'sync',
-      'Enter a code',
-      `<p class="fine">Type the code from your other device. Workouts from both devices are combined, and nothing is removed.</p>
-      <form id="sync-form"><input id="sync-input" aria-label="Sync code" placeholder="ABCD-EFGH-JKMN-PQRS" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="24" />
-      <p class="fine" id="sync-error" role="alert"></p>
-      <button class="primary" id="sync-go">Start syncing</button></form>`,
-    );
-    $('#sync-input').focus();
-    $('#sync-form').onsubmit = async (event) => {
-      event.preventDefault();
-      $('#sync-go').disabled = true;
-      $('#sync-error').textContent = 'Connecting…';
+  if (Link) {
+    $('#sync-new').onclick = async (e) => {
+      const button = e.currentTarget;
+      button.disabled = true;
       try {
-        await Sync.current.join($('#sync-input').value);
-        closePanel();
-        toast('Your devices are in sync');
+        await Link.current.start();
+        syncCode();
       } catch (err) {
-        if (!$('#sync-error')) return;
-        $('#sync-error').textContent = Sync.explain(err.code);
-        $('#sync-go').disabled = false;
+        toast(Link.explain(err.code));
       }
+      button.disabled = false;
     };
-  };
-  $('#sync-stop').onclick = () => {
-    openPanel(
-      'sync',
-      'Stop syncing',
-      `<p class="fine">Your workouts stay on every device. You can also delete the online copy, which stops sync on your other devices too.</p>
-      <button class="btn full" id="sync-off">Stop on this device</button>
-      <button class="btn full" id="sync-erase">Stop everywhere and delete the online copy</button>`,
-    );
-    const stop = (erase) => async () => {
-      try {
-        await Sync.current.stop(erase);
-        closePanel();
-        toast('Sync is off');
-      } catch (err) {
-        toast(Sync.explain(err.code));
-      }
+    $('#sync-show').onclick = syncCode;
+    $('#sync-join').onclick = () => {
+      openPanel(
+        'sync',
+        'Enter a code',
+        `<p class="fine">Type the code from your other device. Workouts from both devices are combined, and nothing is removed.</p>
+        <form id="sync-form"><input id="sync-input" aria-label="Sync code" placeholder="ABCD-EFGH-JKMN-PQRS" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="24" />
+        <p class="fine" id="sync-error" role="alert"></p>
+        <button class="primary" id="sync-go">Start syncing</button></form>`,
+      );
+      $('#sync-input').focus();
+      $('#sync-form').onsubmit = async (event) => {
+        event.preventDefault();
+        $('#sync-go').disabled = true;
+        $('#sync-error').textContent = 'Connecting…';
+        try {
+          await Link.current.join($('#sync-input').value);
+          closePanel();
+          toast('Your devices are in sync');
+        } catch (err) {
+          if (!$('#sync-error')) return;
+          $('#sync-error').textContent = Link.explain(err.code);
+          $('#sync-go').disabled = false;
+        }
+      };
     };
-    $('#sync-off').onclick = stop(false);
-    $('#sync-erase').onclick = stop(true);
-  };
+    $('#sync-stop').onclick = () => {
+      openPanel(
+        'sync',
+        'Stop syncing',
+        `<p class="fine">Your workouts stay on every device. You can also delete the online copy, which stops sync on your other devices too.</p>
+        <button class="btn full" id="sync-off">Stop on this device</button>
+        <button class="btn full" id="sync-erase">Stop everywhere and delete the online copy</button>`,
+      );
+      const stop = (erase) => async () => {
+        try {
+          await Link.current.stop(erase);
+          closePanel();
+          toast('Sync is off');
+        } catch (err) {
+          toast(Link.explain(err.code));
+        }
+      };
+      $('#sync-off').onclick = stop(false);
+      $('#sync-erase').onclick = stop(true);
+    };
+  }
   setInterval(() => !document.hidden && syncUI(), 30000);
 
   function membership() {
@@ -2843,8 +2848,8 @@ function runStreak(account) {
     return true;
   }
   account.sync?.(receive, () => note('Sync paused. Check your connection and reload.', 1));
-  if (account.preview) {
-    Sync.current = Sync.attach({
+  if (account.preview && Link) {
+    Link.current = Link.attach({
       uid: account.uid,
       snapshot,
       changed: syncUI,

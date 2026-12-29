@@ -6,7 +6,7 @@ The [iPhone project and release instructions](launch/README.md) include Firebase
 
 ## Phone preview
 
-Create an account with a username and unique test password. Accounts and workout records stay in the current browser. There is no password recovery. You stay signed in on the device until **Settings → Sign out**. If you used the earlier version here, its workouts are brought in when you create your preview account, or merged the next time you open an account made without them. Those accounts start with the Pro preview on so the exercise checklist stays visible. The original data stays on this device.
+Create an account with a username and unique test password. Accounts and workout records stay in the current browser unless you turn on sync. There is no password recovery. You stay signed in on the device until **Settings → Sign out**. If you used the earlier version here, its workouts are brought in when you create your preview account, or merged the next time you open an account made without them. Those accounts start with the Pro preview on so the exercise checklist stays visible. The original data stays on this device.
 
 | Plan | Included |
 | --- | --- |
@@ -17,7 +17,7 @@ Tap the plan name in the header to switch between Free and Pro. The preview has 
 
 ## Sync between devices
 
-When sync is set up, **Settings → Sync devices** keeps one profile’s workouts the same on several devices. Choose **Get a code** on one and **Enter a code** on the others. Each day keeps the version changed last, and the routine and goals do the same as a set. Workouts are encrypted on the device with a key made from the code, so the online copy can’t be read without it. The plan, theme, reminders and sounds stay separate on each device. To turn it on for a site, see [the setup](backend/README.md#sync-between-devices).
+**Settings → Sync devices** keeps one profile’s workouts the same on several devices. Choose **Get a code** on one and **Enter a code** on the others. Each day keeps the version changed last, and the routine and goals do the same as a set. Workouts are encrypted on the device with a key made from the code, so the online copy can’t be read without it. The plan, theme, reminders and sounds stay separate on each device. To set it up for another copy of the site, see [the setup](backend/README.md#sync-between-devices).
 
 ## Logging workouts
 
